@@ -260,6 +260,26 @@ pub fn open_from_env(app: &App) -> bool {
             ed.set_st(|s| s.tool = tool);
         }
     }
+    // Optional: LUMENCTRL_DO=auto|ai:<KIND>|denoise:fast|denoise:quality|remove runs one action after
+    // the photo loaded, for checking the heavy work on a device (timings go to stderr).
+    if let Ok(action) = std::env::var("LUMENCTRL_DO") {
+        let ed = ed.clone();
+        gtk::glib::timeout_add_local_once(std::time::Duration::from_secs(2), move || {
+            let t0 = std::time::Instant::now();
+            eprintln!("lumenctrl: test action {action}");
+            match action.split_once(':').unwrap_or((action.as_str(), "")) {
+                ("auto", _) => ed.auto_tone(),
+                ("ai", k) => {
+                    if let Some(kind) = crate::model::params::AiKind::from_name(k) {
+                        ed.add_ai_mask(kind, move |_, i| eprintln!("lumenctrl: AI mask {i} after {:?}", t0.elapsed()));
+                    }
+                }
+                ("denoise", m) => ed.run_denoise(if m == "quality" { crate::ai::denoiser::Model::Quality } else { crate::ai::denoiser::Model::Fast }),
+                ("remove", _) => ed.remove_object(vec![vec![0.3, 0.85, 0.45, 0.85]], 0.05, move |_| eprintln!("lumenctrl: removal after {:?}", t0.elapsed())),
+                _ => {}
+            }
+        });
+    }
     true
 }
 

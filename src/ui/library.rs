@@ -759,7 +759,10 @@ pub fn page(win: &Window) -> adw::NavigationPage {
                     crate::ui::export_sheet::reel_sheet(&a, v);
                 }
                 // LUMENCTRL_PAGE=editor|video LUMENCTRL_OPEN=<library id>
-                "editor" | "video" => {
+                "editor" => {
+                    crate::ui::editor::open_from_env(&a);
+                }
+                "video" => {
                     if let Ok(id) = std::env::var("LUMENCTRL_OPEN") {
                         let photo = a.catalog().photo(&id);
                         a.open(&photo);
