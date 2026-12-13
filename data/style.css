@@ -28,3 +28,21 @@ entry, .entry { border-radius: 14px; }
 .pin-key { min-width: 72px; min-height: 56px; font-size: 22px; border-radius: 999px; }
 .footer-badges { font-weight: 700; font-size: 0.75em; letter-spacing: 1.5px; color: var(--ctrl-muted); }
 .banner-error { background: var(--ctrl-error-container); color: var(--ctrl-on-error-container); border-radius: 22px; padding: 14px 12px 6px 16px; }
+
+/* Video editor (ui/video_editor) */
+.vid-accent { color: var(--accent-bg-color); }
+.vid-mono { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 0.75em; font-weight: 600; letter-spacing: 1px; color: var(--ctrl-muted); }
+.vid-value { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 0.85em; color: var(--ctrl-muted); }
+.vid-value-changed { color: var(--accent-color); }
+.vid-slider-label { font-size: 15px; }
+.vid-play { min-width: 56px; min-height: 56px; border-radius: 16px; padding: 0; }
+.vid-hint { background: var(--accent-bg-color); color: var(--accent-fg-color); border-radius: 10px; padding: 6px 12px; font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 0.75em; letter-spacing: 1px; }
+.vid-timeline { border-radius: 10px; background: var(--card-bg-color); }
+.vid-curve { border-radius: 22px; background: var(--card-bg-color); }
+.vid-chip { min-height: 36px; padding: 0 12px; }
+.vid-chip.vid-chip-on, button.vid-chip-on { background: var(--accent-bg-color); color: var(--accent-fg-color); }
+.vid-navpill { padding: 6px; min-height: 48px; }
+.vid-tab { border-radius: 999px; min-height: 48px; background: none; color: var(--ctrl-muted); }
+.vid-tab.vid-tab-on { background: var(--accent-bg-color); color: var(--accent-fg-color); padding: 0 18px; }
+.vid-busy { background: var(--card-bg-color); border-radius: 22px; padding: 18px; min-width: 240px; }
+.vid-row { min-height: 52px; }

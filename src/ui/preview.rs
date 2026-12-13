@@ -146,7 +146,8 @@ impl Preview {
 
     pub fn set_image(&self, img: Option<Rgba>) {
         self.0.src_size.set(img.as_ref().map(|i| (i.w, i.h)).unwrap_or((0, 0)));
-        self.0.last.replace(img.clone());
+        // No copy: the picture is kept (for a new GL context) once it has been uploaded.
+        self.0.last.replace(None);
         self.0.pending.borrow_mut().image = Some(img);
         self.0.area.queue_render();
     }
@@ -243,10 +244,23 @@ impl Preview {
         let Some(g) = guard.as_mut() else { return };
         let pend = std::mem::take(&mut *me.pending.borrow_mut());
         if let Some(img) = pend.image {
-            if let Some(t) = g.tex.take() {
-                t.delete(&g.gl);
+            match (&img, g.tex) {
+                // Video frames: same size every time, so update the texture in place (no new
+                // allocation per frame) and rebuild its mipmaps, which the develop shader samples.
+                (Some(i), Some(t)) if t.w == i.w && t.h == i.h => unsafe {
+                    g.gl.bind_texture(glow::TEXTURE_2D, Some(t.id));
+                    g.gl.pixel_store_i32(glow::UNPACK_ALIGNMENT, 1);
+                    g.gl.tex_sub_image_2d(glow::TEXTURE_2D, 0, 0, 0, i.w as i32, i.h as i32, glow::RGBA, glow::UNSIGNED_BYTE, glow::PixelUnpackData::Slice(Some(&i.px)));
+                    g.gl.generate_mipmap(glow::TEXTURE_2D);
+                },
+                _ => {
+                    if let Some(t) = g.tex.take() {
+                        t.delete(&g.gl);
+                    }
+                    g.tex = img.as_ref().map(|i| upload_texture(&g.gl, i));
+                }
             }
-            g.tex = img.as_ref().map(|i| upload_texture(&g.gl, i));
+            me.last.replace(img);
         }
         if let Some(a) = pend.atlas {
             if let Some(t) = g.ai.take() {
