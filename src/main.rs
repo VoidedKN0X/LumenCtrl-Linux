@@ -5,6 +5,7 @@
 mod data;
 mod i18n;
 mod img;
+mod media;
 mod model;
 mod render;
 
