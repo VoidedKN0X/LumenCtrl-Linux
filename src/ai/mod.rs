@@ -23,6 +23,41 @@ pub fn model(name: &str) -> Result<Arc<tflite::Model>, String> {
     Ok(m)
 }
 
+/// Wall time per phase of a job, printed when LUMEN_AI_PROFILE is set (see tflite::profiling).
+pub(crate) struct Phases {
+    on: bool,
+    last: std::time::Instant,
+    start: std::time::Instant,
+    acc: Vec<(&'static str, f64)>,
+}
+
+impl Phases {
+    pub(crate) fn new() -> Phases {
+        let now = std::time::Instant::now();
+        Phases { on: tflite::profiling(), last: now, start: now, acc: vec![] }
+    }
+    /// Charges the time since the previous mark to `name`.
+    pub(crate) fn mark(&mut self, name: &'static str) {
+        if !self.on {
+            return;
+        }
+        let now = std::time::Instant::now();
+        let dt = (now - self.last).as_secs_f64() * 1000.0;
+        self.last = now;
+        match self.acc.iter_mut().find(|(n, _)| *n == name) {
+            Some(e) => e.1 += dt,
+            None => self.acc.push((name, dt)),
+        }
+    }
+    pub(crate) fn report(&self, what: &str) {
+        if self.on {
+            let total = self.start.elapsed().as_secs_f64() * 1000.0;
+            let parts: Vec<String> = self.acc.iter().map(|(n, t)| format!("{n} {t:.1} ms")).collect();
+            eprintln!("lumen-ai phases {what}: total {total:.1} ms: {}", parts.join(", "));
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -77,7 +77,9 @@ impl Probs {
 /// Letterboxes the photo into the model input (mid-gray padding, 0 after normalisation), runs
 /// the model and returns per-class probabilities.
 fn infer(name: &str, bmp: &Rgba) -> Result<Probs, String> {
+    let mut ph = super::Phases::new();
     let model = super::model(name)?;
+    ph.mark("load model");
     let in_shape = model.input_shape(0).to_vec(); // [1, H, W, 3]
     let (ih, iw) = (in_shape[1], in_shape[2]);
     let s = (iw as f32 / bmp.w as f32).min(ih as f32 / bmp.h as f32);
@@ -97,8 +99,10 @@ fn infer(name: &str, bmp: &Rgba) -> Result<Probs, String> {
             }
         }
     }
+    ph.mark("letterbox");
     let mut itp = Interpreter::new(model);
     let (out_shape, mut raw) = itp.run(&input)?;
+    ph.mark("model");
     if out_shape.len() != 4 {
         return Err("unexpected model output".into());
     }
@@ -117,6 +121,8 @@ fn infer(name: &str, bmp: &Rgba) -> Result<Probs, String> {
             px.iter_mut().for_each(|v| *v /= s);
         }
     }
+    ph.mark("softmax");
+    ph.report(&format!("infer {name}"));
     let kx = ow as f32 / iw as f32;
     let ky = oh as f32 / ih as f32;
     Ok(Probs { w: ow, h: oh, classes: oc, p: raw, cx: ox as f32 * kx, cy: oy as f32 * ky, cw: cw as f32 * kx, ch: chh as f32 * ky })
@@ -125,12 +131,14 @@ fn infer(name: &str, bmp: &Rgba) -> Result<Probs, String> {
 /// Produces a refined mask (0..255) at [MASK_SIZE] long edge (never upscaled), aligned with
 /// `bmp` (source space). Blocking; run it on a worker thread.
 pub fn segment(bmp: &Rgba, kind: AiKind) -> Result<Gray, SegmentError> {
+    let mut ph = super::Phases::new();
     let s = MASK_SIZE as f32 / bmp.w.max(bmp.h) as f32;
     let mw = ((bmp.w as f32 * s.min(1.0)).round() as usize).max(1);
     let mh = ((bmp.h as f32 * s.min(1.0)).round() as usize).max(1);
     let guide_bmp = bmp.resized(mw as u32, mh as u32);
     let gpx: Vec<[u8; 4]> = guide_bmp.px.chunks_exact(4).map(|c| [c[0], c[1], c[2], c[3]]).collect();
     let guide: Vec<f32> = gpx.iter().map(|c| (c[0] as f32 * 0.299 + c[1] as f32 * 0.587 + c[2] as f32 * 0.114) / 255.0).collect();
+    ph.mark("guide");
 
     // Selections use each pixel's winning class (crisp, like Lightroom's Select Subject); the
     // guided filter then turns the blocky model grid into soft, photo-aligned edges.
@@ -177,11 +185,14 @@ pub fn segment(bmp: &Rgba, kind: AiKind) -> Result<Gray, SegmentError> {
             sky.iter().zip(&not_object).map(|(a, b)| a * b).collect()
         }
     };
+    ph.mark("model + coarse mask");
     let coverage = coarse.iter().map(|&v| v as f64).sum::<f64>() / coarse.len().max(1) as f64;
     if kind != AiKind::Background && coverage < 0.002 {
         return Err(SegmentError::NothingFound(kind));
     }
     let refined = guided_filter(&guide, &coarse, mw, mh, 4.max(mw / 128), 1e-3);
+    ph.mark("guided filter");
+    ph.report(&format!("segment {kind:?} {}x{} -> {mw}x{mh}", bmp.w, bmp.h));
     let px = refined.iter().map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8).collect();
     Ok(Gray { w: mw as u32, h: mh as u32, px })
 }
@@ -357,11 +368,8 @@ pub fn build_atlas(masks: &[LocalMask], maps: &HashMap<String, Gray>) -> Option<
     Some(out)
 }
 
-// ---- Storage beside the photo: <id>.ai-<maskId>.png, source-aligned grayscale ----
-
-fn ai_file(photo_id: &str, mask_id: &str) -> PathBuf {
-    crate::data::paths::library_dir().join(format!("{photo_id}.ai-{mask_id}.png"))
-}
+// ---- Reading the masks stored beside the photo: <id>.ai-<maskId>.png, source-aligned grayscale
+// (data::catalog writes and prunes them) ----
 
 /// (mask id, path) of every stored AI mask of a photo.
 pub fn ai_files(photo_id: &str) -> Vec<(String, PathBuf)> {
@@ -376,12 +384,8 @@ pub fn ai_files(photo_id: &str) -> Vec<(String, PathBuf)> {
         .collect()
 }
 
-/// Stores a mask as an 8-bit grayscale PNG (atomically).
-pub fn save_ai_mask(photo_id: &str, mask_id: &str, mask: &Gray) -> std::io::Result<()> {
-    crate::data::paths::write_atomic(&ai_file(photo_id, mask_id), &encode_png(mask)?)
-}
-
-pub fn encode_png(mask: &Gray) -> std::io::Result<Vec<u8>> {
+#[cfg(test)]
+fn encode_png(mask: &Gray) -> std::io::Result<Vec<u8>> {
     let mut buf = vec![];
     {
         let mut enc = png::Encoder::new(&mut buf, mask.w, mask.h);
@@ -412,22 +416,6 @@ pub fn decode_png(bytes: &[u8]) -> Option<Gray> {
 /// Every stored AI mask of a photo, by mask id.
 pub fn load_ai_masks(photo_id: &str) -> HashMap<String, Gray> {
     ai_files(photo_id).into_iter().filter_map(|(id, p)| Some((id, decode_png(&std::fs::read(p).ok()?)?))).collect()
-}
-
-/// Deletes AI mask images no longer used by the edit or any saved version.
-pub fn prune_ai_masks(photo_id: &str, keep: &std::collections::HashSet<String>) {
-    for (id, p) in ai_files(photo_id) {
-        if !keep.contains(&id) {
-            let _ = std::fs::remove_file(p);
-        }
-    }
-}
-
-/// Deletes all AI masks of a photo (when the photo is deleted).
-pub fn delete_ai_masks(photo_id: &str) {
-    for (_, p) in ai_files(photo_id) {
-        let _ = std::fs::remove_file(p);
-    }
 }
 
 #[cfg(test)]
@@ -554,6 +542,32 @@ mod tests {
                 }
                 Err(e) => eprintln!("{kind:?}: {e}"),
             }
+        }
+    }
+
+    /// Timing of every mask kind on a synthetic 2048x1536 picture:
+    /// LUMEN_AI_PROFILE=1 cargo test --release bench_segment -- --ignored --nocapture
+    #[test]
+    #[ignore = "benchmark"]
+    fn bench_segment() {
+        let (w, h) = (2048u32, 1536u32);
+        let mut img = Rgba::new(w, h);
+        for y in 0..h {
+            for x in 0..w {
+                let c = if y < h / 3 {
+                    [100, 160, 235, 255]
+                } else if ((x as i32 - 1024).pow(2) + (y as i32 - 1000).pow(2)) < 300 * 300 {
+                    [224, 172, 140, 255]
+                } else {
+                    [70, 100, 50, 255]
+                };
+                img.put(x, y, c);
+            }
+        }
+        for kind in AiKind::ALL {
+            let t = std::time::Instant::now();
+            let r = segment(&img, kind);
+            eprintln!("bench: segment {kind:?}: {:.0} ms ({})", t.elapsed().as_secs_f64() * 1000.0, if r.is_ok() { "mask" } else { "nothing found" });
         }
     }
 }
