@@ -1,0 +1,30 @@
+/* Ctrl series look (VKNXWorks), from the Android apps' Theme.kt. Colours come from theme-light.css / theme-dark.css. */
+/* Shapes: cards 22, hero 30, controls 14-16. */
+.card, list.boxed-list, .boxed-list { border-radius: 22px; }
+button:not(.circular):not(.flat):not(.pill):not(.chip) { border-radius: 14px; }
+entry, .entry { border-radius: 14px; }
+.dim-label, .caption-muted { color: var(--ctrl-muted); opacity: 1; }
+/* The floating tab bar: flat glass (92%) with a hairline border, no blur or shadow. */
+.ctrl-tabbar {
+  margin: 0 20px 14px 20px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--card-bg-color) 92%, transparent);
+  border: 1px solid var(--ctrl-border);
+  box-shadow: none;
+}
+.ctrl-tabbar viewswitcher button { border-radius: 999px; }
+.ctrl-tabbar viewswitcher button:checked { background: var(--accent-bg-color); color: var(--accent-fg-color); }
+
+/* LumenCtrl */
+.ctrl-card { background: var(--card-bg-color); border-radius: 22px; padding: 18px; }
+.chip { border-radius: 999px; padding: 4px 12px; min-height: 0; }
+.chip:checked { background: var(--accent-bg-color); color: var(--accent-fg-color); }
+.section-label { font-weight: 700; font-size: 0.8em; letter-spacing: 1px; color: var(--ctrl-muted); margin: 12px 0 4px 16px; }
+.mono, .data { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; }
+.data { font-size: 0.85em; color: var(--ctrl-muted); }
+.brand { font-weight: 700; font-size: 0.75em; letter-spacing: 2px; color: var(--ctrl-muted); }
+.lock-badge { border-radius: 24px; background: var(--accent-bg-color); color: var(--accent-fg-color); min-width: 72px; min-height: 72px; }
+.pin-dots { font-size: 28px; letter-spacing: 8px; }
+.pin-key { min-width: 72px; min-height: 56px; font-size: 22px; border-radius: 999px; }
+.footer-badges { font-weight: 700; font-size: 0.75em; letter-spacing: 1.5px; color: var(--ctrl-muted); }
+.banner-error { background: var(--ctrl-error-container); color: var(--ctrl-on-error-container); border-radius: 22px; padding: 14px 12px 6px 16px; }

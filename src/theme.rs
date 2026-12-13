@@ -10,6 +10,21 @@ thread_local! {
     static OPTIONS: std::cell::Cell<(bool, bool)> = const { std::cell::Cell::new((false, false)) };
     static PALETTE: RefCell<Option<gtk::CssProvider>> = const { RefCell::new(None) };
     static PREFIX: RefCell<String> = const { RefCell::new(String::new()) };
+    static ACCENT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// The four accents (ui/ctrl/CtrlTheme.kt ACCENTS): English name, dark fill, light fill, light on-fill, light text.
+pub const ACCENTS: [(&str, &str, &str, &str, &str); 4] = [
+    ("Lavender", "#34D399", "#34D399", "#03140D", "#0B7A5C"),
+    ("Ember", "#FF6A2B", "#FF6A2B", "#000000", "#B8400F"),
+    ("Sky", "#5CC8FF", "#5CC8FF", "#000000", "#0A6E9E"),
+    ("Chalk", "#F4F5F7", "#111216", "#F3F4F7", "#111216"),
+];
+
+/// Picks one of [ACCENTS].
+pub fn set_accent(i: usize) {
+    ACCENT.with(|a| a.set(i.min(ACCENTS.len() - 1)));
+    load_palette(adw::StyleManager::default().is_dark());
 }
 
 pub const CHOICES: [(&str, &str); 4] = [("system", "System"), ("light", "Light"), ("dark", "Dark"), ("black", "Black")];
@@ -24,6 +39,14 @@ fn load_palette(dark: bool) {
     if system_accent {
         // The phone's accent colour (libadwaita's) instead of the Ctrl violet.
         text = text.lines().filter(|l| !l.contains("--accent-")).collect::<Vec<_>>().join("\n");
+    }
+    let a = ACCENTS[ACCENT.with(|a| a.get())];
+    if !system_accent && a.0 != "Lavender" {
+        text.push_str(&if dark {
+            format!("\n:root {{ --accent-bg-color: {0}; --accent-fg-color: #000000; --accent-color: {0}; }}\n", a.1)
+        } else {
+            format!("\n:root {{ --accent-bg-color: {}; --accent-fg-color: {}; --accent-color: {}; }}\n", a.2, a.3, a.4)
+        });
     }
     if reduce {
         // Solid panels instead of glass.
