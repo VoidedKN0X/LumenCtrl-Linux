@@ -34,7 +34,7 @@ pub fn init() -> Result<(), String> {
 }
 
 pub(crate) fn has_element(name: &str) -> bool {
-    gst::ElementFactory::find(name).is_some()
+    init().is_ok() && gst::ElementFactory::find(name).is_some()
 }
 
 pub(crate) fn make(name: &str) -> Result<gst::Element, String> {
@@ -185,38 +185,35 @@ pub(crate) fn bus_error(pipeline: &gst::Pipeline) -> Option<String> {
 pub(crate) fn preroll(pipeline: &gst::Pipeline) -> Result<(), String> {
     pipeline.set_state(gst::State::Paused).map_err(|_| bus_error(pipeline).unwrap_or_else(|| "Can't open the video".into()))?;
     let (res, _, _) = pipeline.state(gst::ClockTime::from_seconds(20));
-    res.map_err(|_| bus_error(pipeline).unwrap_or_else(|| "Can't open the video".into()))?;
-    Ok(())
+    match res {
+        Ok(gst::StateChangeSuccess::Async) => Err("Timed out opening the video".into()),
+        Ok(_) => Ok(()),
+        Err(_) => Err(bus_error(pipeline).unwrap_or_else(|| "Can't open the video".into())),
+    }
 }
 
 /// Links every pad of a decodebin/parsebin: pads `want` accepts go to `sink_for(pad)` (returns the
-/// element to link to), all others to a fakesink so they never stall the pipeline.
+/// element to link to); the data of all others is dropped right at the pad. (Not a fakesink: in
+/// PAUSED a sink holds the first buffer it gets, and parsebin has no queues, so a fakesink on the
+/// video pad would stall the one demuxer thread before the first audio buffer and the pipeline
+/// would never preroll.)
 pub(crate) fn link_dynamic(
     pipeline: &gst::Pipeline,
     src: &gst::Element,
     want: impl Fn(&str) -> bool + Send + Sync + 'static,
     sink_for: impl Fn(&gst::Pad) -> Option<gst::Element> + Send + Sync + 'static,
 ) {
-    let weak = pipeline.downgrade();
+    let _ = pipeline;
     src.connect_pad_added(move |_, pad| {
-        let Some(pipeline) = weak.upgrade() else { return };
         let caps = pad.current_caps().unwrap_or_else(|| pad.query_caps(None));
         let name = caps.structure(0).map(|s| s.name().to_string()).unwrap_or_default();
         let target = if want(&name) { sink_for(pad) } else { None };
-        let target = match target {
-            Some(t) => t,
-            None => {
-                let f = gst::ElementFactory::make("fakesink").property("sync", false).property("async", false).build().expect("fakesink");
-                let _ = pipeline.add(&f);
-                let _ = f.sync_state_with_parent();
-                f
-            }
-        };
-        if let Some(sink) = target.static_pad("sink") {
-            if !sink.is_linked() {
-                let _ = pad.link(&sink);
+        if let Some(sink) = target.and_then(|t| t.static_pad("sink")).filter(|s| !s.is_linked()) {
+            if pad.link(&sink).is_ok() {
+                return;
             }
         }
+        pad.add_probe(gst::PadProbeType::BUFFER | gst::PadProbeType::BUFFER_LIST, |_, _| gst::PadProbeReturn::Drop);
     });
 }
 
@@ -227,6 +224,9 @@ pub(crate) fn ms(t: i64) -> gst::ClockTime {
 pub(crate) fn us(t: i64) -> gst::ClockTime {
     gst::ClockTime::from_useconds(t.max(0) as u64)
 }
+
+/// A decoder that gives nothing for this long is stuck (gives up instead of hanging the export).
+pub(crate) const STALL: std::time::Duration = std::time::Duration::from_secs(20);
 
 pub(crate) const PULL_TIMEOUT: gst::ClockTime = gst::ClockTime::from_mseconds(100);
 
@@ -267,7 +267,7 @@ pub(crate) mod testclip {
         let frames = secs * 30;
         let tag = orientation.map(|o| format!("! taginject tags=\"image-orientation={o}\" ")).unwrap_or_default();
         let mut desc = format!(
-            "videotestsrc num-buffers={frames} pattern={pattern} ! video/x-raw,width={w},height={h},framerate=30/1 ! videoconvert ! {} {tag}! queue ! mp4mux name=m ! filesink location=\"{}\"",
+            "videotestsrc num-buffers={frames} pattern={pattern} ! video/x-raw,width={w},height={h},framerate=30/1 ! videoconvert ! video/x-raw,format=I420 ! {} {tag}! queue ! mp4mux name=m ! filesink location=\"{}\"",
             h264_or_mpeg4(),
             path.display()
         );
@@ -285,7 +285,7 @@ pub(crate) mod testclip {
         run(&format!("audiotestsrc num-buffers={n} samplesperbuffer=1024 freq=660 ! audio/x-raw,rate=44100,channels=1 ! wavenc ! filesink location=\"{}\"", path.display()));
     }
 
-    fn run(desc: &str) {
+    pub fn run(desc: &str) {
         let p = gst::parse::launch(desc).unwrap().downcast::<gst::Pipeline>().unwrap();
         p.set_state(gst::State::Playing).unwrap();
         let bus = p.bus().unwrap();
