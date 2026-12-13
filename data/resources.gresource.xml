@@ -4,5 +4,9 @@
     <file alias="style.css">style.css</file>
     <file alias="theme-light.css">theme-light.css</file>
     <file alias="theme-dark.css">theme-dark.css</file>
+    <file alias="icons/scalable/actions/lumenctrl-auto-awesome-symbolic.svg">icons/scalable/actions/lumenctrl-auto-awesome-symbolic.svg</file>
+    <file alias="icons/scalable/actions/lumenctrl-tune-symbolic.svg">icons/scalable/actions/lumenctrl-tune-symbolic.svg</file>
+    <file alias="icons/scalable/actions/lumenctrl-crop-symbolic.svg">icons/scalable/actions/lumenctrl-crop-symbolic.svg</file>
+    <file alias="icons/scalable/actions/lumenctrl-straighten-symbolic.svg">icons/scalable/actions/lumenctrl-straighten-symbolic.svg</file>
   </gresource>
 </gresources>
