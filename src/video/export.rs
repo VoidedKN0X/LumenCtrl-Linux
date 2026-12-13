@@ -206,6 +206,7 @@ fn copy_audio(clips: &[Clip], cancel: &AtomicBool) -> Result<Encoded, String> {
         preroll(&pipeline)?;
         pipeline.seek_simple(gst::SeekFlags::FLUSH | gst::SeekFlags::KEY_UNIT | gst::SeekFlags::SNAP_BEFORE, us(start_us)).map_err(|e| e.to_string())?;
         pipeline.set_state(gst::State::Playing).map_err(|e| e.to_string())?;
+        let mut last = std::time::Instant::now();
         loop {
             if cancel.load(Ordering::Relaxed) {
                 return Err("cancelled".into());
@@ -217,8 +218,12 @@ fn copy_audio(clips: &[Clip], cancel: &AtomicBool) -> Result<Encoded, String> {
                 if let Some(e) = bus_error(&pipeline) {
                     return Err(e);
                 }
+                if last.elapsed() > super::STALL {
+                    return Err("audio copy stalled".into());
+                }
                 continue;
             };
+            last = std::time::Instant::now();
             if caps.is_none() {
                 caps = sample.caps_owned();
             }
@@ -288,6 +293,7 @@ impl ClipDecoder {
 
     /// The next frame (source µs, picture), None at the end of the span.
     fn next(&self, cancel: &AtomicBool) -> Result<Option<(i64, Rgba)>, String> {
+        let start = std::time::Instant::now();
         loop {
             if cancel.load(Ordering::Relaxed) {
                 return Err("cancelled".into());
@@ -298,6 +304,9 @@ impl ClipDecoder {
                 }
                 if let Some(e) = bus_error(&self.pipeline) {
                     return Err(e);
+                }
+                if start.elapsed() > super::STALL {
+                    return Err("Video decoder stalled".into());
                 }
                 continue;
             };
@@ -385,7 +394,11 @@ impl Muxer {
     fn finish(self, cancel: &AtomicBool) -> Result<(), String> {
         let _ = self.vsrc.end_of_stream();
         let bus = self.pipeline.bus().unwrap();
+        let t0 = std::time::Instant::now();
         let r = loop {
+            if t0.elapsed() > super::STALL * 3 {
+                break Err("Video encoder did not finish".to_string());
+            }
             if cancel.load(Ordering::Relaxed) {
                 break Err("cancelled".to_string());
             }
@@ -522,6 +535,47 @@ mod tests {
         assert!((i.duration_ms - 2000).abs() <= 150, "{}", i.duration_ms);
         let a = i.audio.expect("music track");
         assert_eq!((a.rate, a.channels), (48000, 2));
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn exports_mpeg4_with_mp3_audio() {
+        if !has_element("lamemp3enc") {
+            return;
+        }
+        let d = testclip::dir();
+        let f = d.join("in.mp4");
+        testclip::run(&format!(
+            "videotestsrc num-buffers=60 ! video/x-raw,width=640,height=360,framerate=30/1 ! videoconvert ! avenc_mpeg4 ! queue ! mp4mux name=m ! filesink location=\"{}\" \
+             audiotestsrc num-buffers=94 samplesperbuffer=1024 ! audio/x-raw,rate=48000,channels=2 ! audioconvert ! lamemp3enc ! queue ! m.",
+            f.display()
+        ));
+        let clip = Clip::open(&f, EditParams::default()).unwrap();
+        let out = d.join("out.mp4");
+        assert!(export(&[clip], &out, 1920, &|_| {}, &AtomicBool::new(false)).expect("export"));
+        let i = probe(&out).unwrap();
+        assert_eq!((i.width, i.height), (640, 352));
+        assert_eq!(i.audio.expect("mp3 copied").mime, "audio/mpeg");
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// Speed check on real hardware: `cargo test export_speed_1080p -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn export_speed_1080p() {
+        let d = testclip::dir();
+        let f = d.join("in.mp4");
+        testclip::make(&f, 5, 1920, 1080, true, None);
+        let mut p = EditParams::default();
+        p.set(Param::Exposure, 0.5);
+        p.set(Param::Contrast, 20.0);
+        let clip = Clip::open(&f, p).unwrap();
+        let out = d.join("out.mp4");
+        let t0 = std::time::Instant::now();
+        export(&[clip], &out, 1920, &|_| {}, &AtomicBool::new(false)).expect("export");
+        let el = t0.elapsed();
+        let i = probe(&out).unwrap();
+        eprintln!("1080p export of 5 s ({}x{}, {} ms): {el:?} = {:.1} fps", i.width, i.height, i.duration_ms, 150.0 / el.as_secs_f64());
         let _ = std::fs::remove_dir_all(d);
     }
 }

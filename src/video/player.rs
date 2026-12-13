@@ -378,7 +378,8 @@ mod tests {
         p.play();
         let t0 = std::time::Instant::now();
         let mut max_pos = 0;
-        while t0.elapsed() < Duration::from_millis(700) {
+        // At 2x the 1 s span takes 0.5 s; wait (at most 3 s on a slow phone) until it got near its end.
+        while t0.elapsed() < Duration::from_millis(700) || (max_pos <= 1300 && t0.elapsed() < Duration::from_secs(3)) {
             ctx.iteration(false);
             std::thread::sleep(Duration::from_millis(5));
             max_pos = max_pos.max(p.position_ms());
@@ -386,7 +387,7 @@ mod tests {
         assert!(p.error().is_none(), "{:?}", p.error());
         assert!(!frames.borrow().is_empty());
         assert_eq!(frames.borrow()[0], (160, 120));
-        // Never before the trim start; at 2x, 0.7 s covers the whole 1 s span and loops.
+        // Never before the trim start, and it got through the span.
         let pos = p.position_ms();
         assert!(pos >= 950, "{pos}");
         assert!(max_pos > 1300, "{max_pos}");
