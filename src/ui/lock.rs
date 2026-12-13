@@ -211,7 +211,7 @@ pub fn lock_screen(win: &Window) {
             });
         })
     };
-    let use_fp = lock::enabled() && crate::data::prefs::load().app_lock_fingerprint && !lock::pin_required();
+    let use_fp = lock::enabled() && lock::fingerprint_enabled() && !lock::pin_required();
     let fingerprint: Option<Rc<dyn Fn()>> = use_fp.then(|| {
         let (pc, done) = (pad_cell.clone(), done.clone());
         Rc::new(move || {
@@ -229,9 +229,9 @@ pub fn lock_screen(win: &Window) {
             });
         }) as Rc<dyn Fn()>
     });
-    let p = pad(t("Unlock AdCtrl"), submit, fingerprint.clone());
+    let p = pad(t("Unlock LumenCtrl"), submit, fingerprint.clone());
     pad_cell.replace(Some(p.clone()));
-    p.set_message(if crate::data::prefs::load().app_lock_fingerprint && lock::pin_required() { t("Enter your PIN. It's needed after a restart and every 72 hours.") } else { t("Enter your PIN") }, false);
+    p.set_message(if lock::fingerprint_enabled() && lock::pin_required() { t("Enter your PIN. It's needed after a restart and every 72 hours.") } else { t("Enter your PIN") }, false);
     let w = win.clone();
     p.bottom.append(&flat(t("Forgot PIN?"), move |_| forgot(&w)));
     if lock::lockout_remaining() > 0 {
@@ -246,25 +246,22 @@ pub fn lock_screen(win: &Window) {
     }
 }
 
-/// "Forgot PIN?": removes every server and password and the statistics kept on the phone.
+/// "Forgot PIN?": deletes everything kept in LumenCtrl (library, presets, LUTs), resets the
+/// settings and turns the app lock off. Exports in Pictures/Lumen and Videos/Lumen stay.
 fn forgot(win: &Window) {
     let w = win.clone();
-    confirm(win.widget(), t("Forgot your PIN?"), t("The PIN can't be recovered, because it encrypts your saved passwords. AdCtrl will remove every server with its password, and the statistics kept on this phone. Nothing changes on your AdGuard Home servers."), t("Remove servers and reset"), true, move || {
+    confirm(win.widget(), t("Forgot your PIN?"), t("The PIN can't be recovered. LumenCtrl will delete everything kept in the app (your library of photos and videos with their edits, your presets and LUTs), reset its settings and turn the app lock off. Copies you exported to Pictures/Lumen or Movies/Lumen and the originals in your gallery are not deleted. If your phone has a screen lock, you'll confirm with it first."), t("Delete everything and reset"), true, move || {
         let w2 = w.clone();
         rt::spawn_local(async move {
             rt::run(async {
-                crate::data::servers::delete_all_passwords().await;
-                crate::data::state::clear_all_pause_secrets().await;
                 lock::reset().await;
             })
             .await;
-            for s in crate::data::servers::all() {
-                crate::bg::withdraw_server(&s.id);
-            }
-            crate::data::servers::remove_all();
-            crate::data::cache::forget_all();
-            crate::data::state::forget_all();
-            crate::bg::update_hold();
+            let _ = std::fs::remove_dir_all(crate::data::paths::files_dir());
+            let _ = std::fs::remove_dir_all(crate::data::paths::cache_dir());
+            let mut s = crate::data::settings::Settings::load();
+            s.reset_all();
+            crate::theme::set_accent(0);
             w2.show_main();
         });
     });
@@ -405,10 +402,10 @@ async fn ask(win: &Window) -> bool {
     b.append(&entry);
     let msg = label("", &["error", "caption"]);
     b.append(&msg);
-    let d = adw::AlertDialog::new(Some(t("Confirm the change")), Some(t("AdCtrl is about to change something on your server. Enter your app PIN or use your fingerprint.")));
+    let d = adw::AlertDialog::new(Some(t("Confirm the change")), Some(t("LumenCtrl is about to change something on your server. Enter your app PIN or use your fingerprint.")));
     d.set_extra_child(Some(&b));
     d.add_response("cancel", t("Cancel"));
-    let fp = crate::data::prefs::load().app_lock_fingerprint && !lock::pin_required();
+    let fp = lock::fingerprint_enabled() && !lock::pin_required();
     if fp {
         d.add_response("finger", t("Use fingerprint"));
     }

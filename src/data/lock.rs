@@ -3,7 +3,7 @@
 //!
 //! - A random 32-byte vault key seals the passwords (AES-256-GCM). It is kept in the keyring wrapped
 //!   with a key stretched from the PIN (600,000 rounds of PBKDF2-SHA256), and only exists in memory
-//!   while AdCtrl is unlocked. The PIN itself is never stored.
+//!   while LumenCtrl is unlocked. The PIN itself is never stored.
 //! - Fingerprint unlock (fprintd) releases a second copy of the vault key kept in the keyring; the
 //!   PIN is still needed after the phone restarts and at least every 72 hours.
 //! - Wrong PINs: after 5 tries a wait of 30 seconds, doubling up to 15 minutes. The wait is measured
@@ -48,7 +48,7 @@ fn boot_id() -> String {
 }
 
 fn attrs(kind: &str) -> HashMap<&'static str, String> {
-    HashMap::from([("application", "com.vknxworks.AdCtrl".to_string()), ("kind", kind.to_string())])
+    HashMap::from([("application", "com.vknxworks.LumenCtrl".to_string()), ("kind", kind.to_string())])
 }
 
 async fn kr_get(kind: &str) -> Option<Vec<u8>> {
@@ -120,10 +120,40 @@ struct LockState {
     lockout_boot: String,
     pin_used_s: i64,
     pin_used_boot: String,
+    #[serde(default)]
+    app_lock: bool,
+    #[serde(default)]
+    fingerprint: bool,
+}
+
+/// The lock's own switches (kept with its state, not in the exportable settings file).
+struct LockPrefs {
+    app_lock: bool,
+    app_lock_fingerprint: bool,
+    lock_changes: bool,
+    /// Seconds away before locking again; -1 = only when the app restarts.
+    lock_timeout: i64,
+}
+
+fn prefs_load() -> LockPrefs {
+    let s = load_state();
+    LockPrefs { app_lock: s.app_lock, app_lock_fingerprint: s.fingerprint, lock_changes: false, lock_timeout: crate::data::settings::Settings::load().lock_timeout.secs() }
+}
+
+fn prefs_save(p: &LockPrefs) {
+    let mut s = load_state();
+    s.app_lock = p.app_lock;
+    s.fingerprint = p.app_lock_fingerprint;
+    save_state(&s);
+}
+
+/// Fingerprint unlock is on.
+pub fn fingerprint_enabled() -> bool {
+    prefs_load().app_lock_fingerprint
 }
 
 fn state_path() -> std::path::PathBuf {
-    gtk::glib::user_data_dir().join("adctrl").join("lock.json")
+    gtk::glib::user_data_dir().join("lumenctrl").join("lock.json")
 }
 fn load_state() -> LockState {
     std::fs::read(state_path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
@@ -139,14 +169,14 @@ fn save_state(s: &LockState) {
 // ---------- Public API ----------
 
 pub fn enabled() -> bool {
-    crate::data::prefs::load().app_lock
+    prefs_load().app_lock
 }
 
 pub fn is_open() -> bool {
     KEY.lock().unwrap().is_some()
 }
 
-/// AdCtrl is locked: the lock screen shows and nothing is sent.
+/// LumenCtrl is locked: the lock screen shows and nothing is sent.
 pub fn is_locked() -> bool {
     LOCKED.load(Ordering::SeqCst)
 }
@@ -179,7 +209,7 @@ async fn store_pin(pin: &str, key: &[u8; 32]) -> bool {
     let k = tokio::task::spawn_blocking(move || kek(&p, &salt)).await.unwrap_or([0u8; 32]);
     let wrapped = aes_seal(&k, key);
     let file = VaultFile { salt: b64().encode(salt), wrapped: b64().encode(wrapped), pin_len: pin.len() };
-    kr_put("vault", "AdCtrl app lock", serde_json::to_vec(&file).unwrap_or_default()).await
+    kr_put("vault", "LumenCtrl app lock", serde_json::to_vec(&file).unwrap_or_default()).await
 }
 
 /// Turns the app lock on with [pin]: passwords are sealed from now on (unless background checks are on).
@@ -190,12 +220,11 @@ pub async fn set_up(pin: String) -> bool {
         return false;
     }
     *KEY.lock().unwrap() = Some(key);
-    let mut p = crate::data::prefs::load();
+    let mut p = prefs_load();
     p.app_lock = true;
-    crate::data::prefs::save(&p);
+    prefs_save(&p);
     mark_pin_used();
     UNLOCKED_ONCE.store(true, Ordering::SeqCst);
-    crate::data::servers::apply_sealing(crate::data::servers::seal_policy()).await;
     true
 }
 
@@ -211,14 +240,13 @@ pub async fn change_pin(pin: String) -> bool {
 
 /// Turns the app lock off (after the PIN was checked): passwords are unsealed first.
 pub async fn disable() {
-    crate::data::servers::apply_sealing(false).await;
     kr_delete("vault").await;
     kr_delete("vault-bio").await;
-    let mut p = crate::data::prefs::load();
+    let mut p = prefs_load();
     p.app_lock = false;
     p.app_lock_fingerprint = false;
     p.lock_changes = false;
-    crate::data::prefs::save(&p);
+    prefs_save(&p);
     *KEY.lock().unwrap() = None;
     LOCKED.store(false, Ordering::SeqCst);
 }
@@ -309,20 +337,20 @@ pub fn lockout_remaining() -> i64 {
 /// Fingerprint unlock on: a copy of the vault key for fprintd to release.
 pub async fn enable_fingerprint() -> bool {
     let Some(key) = *KEY.lock().unwrap() else { return false };
-    if !kr_put("vault-bio", "AdCtrl fingerprint unlock", key.to_vec()).await {
+    if !kr_put("vault-bio", "LumenCtrl fingerprint unlock", key.to_vec()).await {
         return false;
     }
-    let mut p = crate::data::prefs::load();
+    let mut p = prefs_load();
     p.app_lock_fingerprint = true;
-    crate::data::prefs::save(&p);
+    prefs_save(&p);
     true
 }
 
 pub async fn disable_fingerprint() {
     kr_delete("vault-bio").await;
-    let mut p = crate::data::prefs::load();
+    let mut p = prefs_load();
     p.app_lock_fingerprint = false;
-    crate::data::prefs::save(&p);
+    prefs_save(&p);
 }
 
 /// After fprintd matched: opens the vault with the fingerprint copy.
@@ -342,11 +370,11 @@ pub async fn reset() {
     kr_delete("vault-bio").await;
     *KEY.lock().unwrap() = None;
     let _ = std::fs::remove_file(state_path());
-    let mut p = crate::data::prefs::load();
+    let mut p = prefs_load();
     p.app_lock = false;
     p.app_lock_fingerprint = false;
     p.lock_changes = false;
-    crate::data::prefs::save(&p);
+    prefs_save(&p);
     LOCKED.store(false, Ordering::SeqCst);
 }
 
@@ -359,7 +387,6 @@ pub fn lock() {
     }
     LOCKED.store(true, Ordering::SeqCst);
     *KEY.lock().unwrap() = None;
-    crate::data::servers::forget_secrets();
     LAST_CONFIRM.store(0, Ordering::SeqCst);
 }
 
@@ -397,14 +424,14 @@ pub fn needs_unlock() -> bool {
         LEFT_AT.store(0, Ordering::SeqCst);
         return false;
     }
-    let timeout = crate::data::prefs::load().lock_timeout;
+    let timeout = prefs_load().lock_timeout;
     if timeout < 0 {
         return false;
     }
     away >= timeout
 }
 
-/// Requests wait here while AdCtrl is locked.
+/// Requests wait here while LumenCtrl is locked.
 pub async fn wait_unlocked() {
     while is_locked() {
         tokio::time::sleep(std::time::Duration::from_millis(250)).await;
@@ -425,7 +452,7 @@ pub fn set_confirm_channel(tx: async_channel::Sender<ConfirmRequest>) {
 /// Asks for the fingerprint or app PIN before a change, when "Confirm changes" is on. False when
 /// cancelled, or when there's no window to ask in (the change is then not sent).
 pub async fn confirm_change() -> bool {
-    let p = crate::data::prefs::load();
+    let p = prefs_load();
     if !(p.app_lock && p.lock_changes) {
         return true;
     }

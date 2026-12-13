@@ -3,6 +3,7 @@ pub mod archive;
 pub mod camera_import;
 pub mod catalog;
 pub mod import_rules;
+pub mod lock;
 pub mod luts;
 pub mod paths;
 pub mod settings;

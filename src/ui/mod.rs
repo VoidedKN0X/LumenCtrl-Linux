@@ -1,0 +1,9 @@
+// SPDX-License-Identifier: GPL-3.0-only
+pub mod app;
+pub mod editor;
+pub mod widgets;
+pub mod library;
+pub mod lock;
+pub mod preview;
+pub mod video_editor;
+pub mod window;

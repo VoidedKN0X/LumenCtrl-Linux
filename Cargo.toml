@@ -25,6 +25,7 @@ miniz_oxide = "0.8"
 pangocairo = "0.22"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
 async-channel = "2"
+futures-util = { version = "0.3", default-features = false }
 rand = "0.8"
 base64 = "0.22"
 sha2 = "0.11"
