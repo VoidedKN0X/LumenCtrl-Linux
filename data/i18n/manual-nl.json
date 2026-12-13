@@ -1,0 +1,20 @@
+{
+ " · audio left out (speed change or mixed formats)": " · audio weggelaten (andere snelheid of verschillende formaten)",
+ "Cancelled": "Geannuleerd",
+ "Checking…": "Controleren…",
+ "Confirm the change": "Bevestig de wijziging",
+ "Couldn't open the camera. Set it to PTP or MTP mode and try again.": "Kon de camera niet openen. Zet hem in PTP- of MTP-modus en probeer opnieuw.",
+ "Dark": "Donker",
+ "GPL-3.0 · source at github.com/VoidedKN0X/LumenCtrl-Linux": "GPL-3.0 · broncode op github.com/VoidedKN0X/LumenCtrl-Linux",
+ "Licences": "Licenties",
+ "LumenCtrl is about to change something on your server. Enter your app PIN or use your fingerprint.": "LumenCtrl gaat iets wijzigen. Voer je app-pincode in of gebruik je vingerafdruk.",
+ "LumenCtrl offers the import when one is plugged in while it is open. SD card readers show up in Import instead.": "LumenCtrl biedt de import aan wanneer je er een aansluit terwijl de app open is. SD-kaartlezers verschijnen in plaats daarvan bij Importeren.",
+ "None. LumenCtrl never goes online: no update checks, no telemetry, no downloads.": "Geen. LumenCtrl gaat nooit online: geen updatecontroles, geen telemetrie, geen downloads.",
+ "Not a LumenCtrl library file": "Geen LumenCtrl-bibliotheekbestand",
+ "Not possible on Phosh: apps can't hide their window from screenshots or the app switcher there. Kept for settings files shared with Android.": "Niet mogelijk op Phosh: apps kunnen hun venster daar niet verbergen voor schermafbeeldingen of de app-wisselaar. Bewaard voor instellingenbestanden die je met Android deelt.",
+ "Reel saved to Videos/Lumen and your library": "Reel opgeslagen in Videos/Lumen en je bibliotheek",
+ "Saved {x} video(s) to Videos/Lumen": "{x} video('s) opgeslagen in Videos/Lumen",
+ "System": "Systeem",
+ "The bundled AI models": "De meegeleverde AI-modellen",
+ "Use a USB-C cable or an OTG adapter, switch the camera on, and set its USB mode to PTP, MTP or \"PC connection\". ": "Gebruik een USB-C-kabel of een OTG-adapter, zet de camera aan en zet de USB-modus op PTP, MTP of \"pc-verbinding\". "
+}

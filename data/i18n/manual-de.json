@@ -1,0 +1,20 @@
+{
+ " · audio left out (speed change or mixed formats)": " · Ton weggelassen (andere Geschwindigkeit oder verschiedene Formate)",
+ "Cancelled": "Abgebrochen",
+ "Checking…": "Wird geprüft…",
+ "Confirm the change": "Änderung bestätigen",
+ "Couldn't open the camera. Set it to PTP or MTP mode and try again.": "Die Kamera konnte nicht geöffnet werden. Stell sie auf PTP- oder MTP-Modus und versuch es erneut.",
+ "Dark": "Dunkel",
+ "GPL-3.0 · source at github.com/VoidedKN0X/LumenCtrl-Linux": "GPL-3.0 · Quellcode auf github.com/VoidedKN0X/LumenCtrl-Linux",
+ "Licences": "Lizenzen",
+ "LumenCtrl is about to change something on your server. Enter your app PIN or use your fingerprint.": "LumenCtrl ist dabei, etwas zu ändern. Gib deine App-PIN ein oder nutze deinen Fingerabdruck.",
+ "LumenCtrl offers the import when one is plugged in while it is open. SD card readers show up in Import instead.": "LumenCtrl bietet den Import an, wenn du eine Kamera anschließt, während die App geöffnet ist. SD-Kartenleser erscheinen stattdessen unter Importieren.",
+ "None. LumenCtrl never goes online: no update checks, no telemetry, no downloads.": "Keine. LumenCtrl geht nie online: keine Update-Prüfungen, keine Telemetrie, keine Downloads.",
+ "Not a LumenCtrl library file": "Keine LumenCtrl-Bibliotheksdatei",
+ "Not possible on Phosh: apps can't hide their window from screenshots or the app switcher there. Kept for settings files shared with Android.": "Auf Phosh nicht möglich: Apps können ihr Fenster dort nicht vor Bildschirmfotos oder dem App-Umschalter verbergen. Bleibt für Einstellungsdateien erhalten, die du mit Android teilst.",
+ "Reel saved to Videos/Lumen and your library": "Reel in Videos/Lumen und deiner Mediathek gespeichert",
+ "Saved {x} video(s) to Videos/Lumen": "{x} Video(s) in Videos/Lumen gespeichert",
+ "System": "System",
+ "The bundled AI models": "Die mitgelieferten KI-Modelle",
+ "Use a USB-C cable or an OTG adapter, switch the camera on, and set its USB mode to PTP, MTP or \"PC connection\". ": "Verwende ein USB-C-Kabel oder einen OTG-Adapter, schalte die Kamera ein und stell ihren USB-Modus auf PTP, MTP oder „PC-Verbindung“. "
+}

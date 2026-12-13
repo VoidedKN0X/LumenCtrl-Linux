@@ -1,0 +1,20 @@
+{
+ " · audio left out (speed change or mixed formats)": " · audio retiré (vitesse modifiée ou formats différents)",
+ "Cancelled": "Annulé",
+ "Checking…": "Vérification…",
+ "Confirm the change": "Confirmez la modification",
+ "Couldn't open the camera. Set it to PTP or MTP mode and try again.": "Impossible d'ouvrir l'appareil photo. Mettez-le en mode PTP ou MTP et réessayez.",
+ "Dark": "Sombre",
+ "GPL-3.0 · source at github.com/VoidedKN0X/LumenCtrl-Linux": "GPL-3.0 · code source sur github.com/VoidedKN0X/LumenCtrl-Linux",
+ "Licences": "Licences",
+ "LumenCtrl is about to change something on your server. Enter your app PIN or use your fingerprint.": "LumenCtrl va modifier quelque chose. Saisissez votre code PIN de l'application ou utilisez votre empreinte digitale.",
+ "LumenCtrl offers the import when one is plugged in while it is open. SD card readers show up in Import instead.": "LumenCtrl propose l'importation lorsqu'un appareil est branché pendant que l'application est ouverte. Les lecteurs de cartes SD apparaissent plutôt dans Importer.",
+ "None. LumenCtrl never goes online: no update checks, no telemetry, no downloads.": "Aucune. LumenCtrl ne se connecte jamais à Internet : pas de vérification de mises à jour, pas de télémétrie, pas de téléchargements.",
+ "Not a LumenCtrl library file": "Ce n'est pas un fichier de bibliothèque LumenCtrl",
+ "Not possible on Phosh: apps can't hide their window from screenshots or the app switcher there. Kept for settings files shared with Android.": "Impossible sur Phosh : les applications ne peuvent pas y masquer leur fenêtre des captures d'écran ni du sélecteur d'applications. Conservé pour les fichiers de paramètres partagés avec Android.",
+ "Reel saved to Videos/Lumen and your library": "Reel enregistré dans Videos/Lumen et dans votre bibliothèque",
+ "Saved {x} video(s) to Videos/Lumen": "{x} vidéo(s) enregistrée(s) dans Videos/Lumen",
+ "System": "Système",
+ "The bundled AI models": "Les modèles d'IA intégrés",
+ "Use a USB-C cable or an OTG adapter, switch the camera on, and set its USB mode to PTP, MTP or \"PC connection\". ": "Utilisez un câble USB-C ou un adaptateur OTG, allumez l'appareil photo et réglez son mode USB sur PTP, MTP ou « Connexion PC ». "
+}
