@@ -8,5 +8,12 @@
     <file alias="icons/scalable/actions/lumenctrl-tune-symbolic.svg">icons/scalable/actions/lumenctrl-tune-symbolic.svg</file>
     <file alias="icons/scalable/actions/lumenctrl-crop-symbolic.svg">icons/scalable/actions/lumenctrl-crop-symbolic.svg</file>
     <file alias="icons/scalable/actions/lumenctrl-straighten-symbolic.svg">icons/scalable/actions/lumenctrl-straighten-symbolic.svg</file>
+    <file alias="icons/scalable/actions/lumenctrl-flag-symbolic.svg">icons/scalable/actions/lumenctrl-flag-symbolic.svg</file>
+    <file alias="icons/scalable/actions/lumenctrl-collage-symbolic.svg">icons/scalable/actions/lumenctrl-collage-symbolic.svg</file>
+    <file alias="icons/scalable/actions/lumenctrl-hdr-symbolic.svg">icons/scalable/actions/lumenctrl-hdr-symbolic.svg</file>
+    <file alias="icons/scalable/actions/lumenctrl-check-symbolic.svg">icons/scalable/actions/lumenctrl-check-symbolic.svg</file>
+    <file alias="icons/scalable/actions/lumenctrl-share-symbolic.svg">icons/scalable/actions/lumenctrl-share-symbolic.svg</file>
+    <file alias="icons/scalable/actions/lumenctrl-usb-symbolic.svg">icons/scalable/actions/lumenctrl-usb-symbolic.svg</file>
+    <file alias="icons/scalable/actions/lumenctrl-reel-symbolic.svg">icons/scalable/actions/lumenctrl-reel-symbolic.svg</file>
   </gresource>
 </gresources>

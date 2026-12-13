@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=LumenCtrl
+GenericName=Photo Editor
+Comment=Private, offline photo and video editor
+Exec=lumenctrl %F
+Icon=com.vknxworks.LumenCtrl
+Terminal=false
+Categories=Graphics;Photography;RasterGraphics;AudioVideo;Video;GTK;
+Keywords=Photo;Edit;Raw;Lightroom;HDR;Video;Collage;Slideshow;
+MimeType=image/jpeg;image/png;image/webp;image/heic;image/heif;image/avif;image/jxl;image/tiff;image/gif;image/bmp;image/*;video/mp4;video/quicktime;video/webm;video/x-matroska;video/3gpp;video/*;
+StartupNotify=true
+SingleMainWindow=true
+DBusActivatable=false
+X-Purism-FormFactor=Workstation;Mobile;

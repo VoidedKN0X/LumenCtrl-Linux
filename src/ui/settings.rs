@@ -1,0 +1,527 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Settings (ui/SettingsScreen.kt): privacy (app lock with its PIN, fingerprint and "Lock
+//! again"; "Hide in screenshots" and "Hide in recent apps" are kept and exported for parity,
+//! though Phosh has no way to do either), look (theme and accent), storage, the settings file
+//! (export, and import showing every change first), the library backup (export, and import with
+//! a summary first), the export defaults, about (with the AI models) and the quick guide.
+
+use std::cell::RefCell;
+use std::path::PathBuf;
+use std::rc::Rc;
+
+use adw::prelude::*;
+use gtk::glib;
+
+use crate::data::lock;
+use crate::data::settings::{ExportFormat, LockTimeout, MetadataMode};
+use crate::i18n::{f, plural, t};
+use crate::rt;
+use crate::ui::app::App;
+use crate::ui::library::{chip, mono};
+use crate::ui::widgets::*;
+
+/// Where "Colour from wallpaper" (the system accent) is remembered: Android keeps it outside the
+/// settings file too (PulseAccent), so it isn't exported either.
+fn pulse_file() -> PathBuf {
+    crate::data::paths::config_dir().join("system-accent")
+}
+
+/// "Colour from wallpaper" is on.
+pub fn system_accent() -> bool {
+    pulse_file().exists()
+}
+
+fn set_system_accent(on: bool) {
+    if on {
+        let _ = std::fs::write(pulse_file(), b"1");
+    } else {
+        let _ = std::fs::remove_file(pulse_file());
+    }
+    crate::theme::set_options(on, false);
+}
+
+/// The Android section: a mono label above a 22 px card of rows.
+fn section(title: &str) -> (gtk::Box, gtk::ListBox) {
+    let b = vbox(8);
+    let l = mono(title);
+    l.set_margin_start(4);
+    b.append(&l);
+    let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).build();
+    b.append(&list);
+    (b, list)
+}
+
+/// Explains why a switch exists here without doing anything on this phone.
+fn phosh_note() -> &'static str {
+    t("Not possible on Phosh: apps can't hide their window from screenshots or the app switcher there. Kept for settings files shared with Android.")
+}
+
+fn theme_name(key: &str) -> &'static str {
+    match key {
+        "light" => t("Light"),
+        "dark" => t("Dark"),
+        "black" => t("Black"),
+        _ => t("System"),
+    }
+}
+
+pub fn open(app: &App) {
+    let col = vbox(22);
+    col.add_css_class("lumen-pad");
+    let page_box = vbox(0);
+    let head = hbox(8);
+    head.add_css_class("lumen-header");
+    let win = app.window();
+    head.append(&crate::ui::library::icon_button("window-close-symbolic", t("Close settings"), move || win.pop()));
+    let title = mono(t("Settings"));
+    title.set_hexpand(true);
+    title.set_xalign(0.5);
+    head.append(&title);
+    head.append(&gtk::Box::builder().width_request(44).build());
+    page_box.append(&head);
+    page_box.append(&scrolled(&col));
+
+    // ---- Privacy ----
+    let (privacy, plist) = section(t("Privacy"));
+    col.append(&privacy);
+    let rebuild_privacy: Rc<RefCell<Option<Rc<dyn Fn()>>>> = Rc::new(RefCell::new(None));
+    {
+        let (a, pl, rb) = (app.clone(), plist.clone(), rebuild_privacy.clone());
+        let f: Rc<dyn Fn()> = Rc::new(move || build_privacy(&a, &pl, &rb));
+        rebuild_privacy.replace(Some(f.clone()));
+        f();
+    }
+
+    // ---- Look ----
+    let (look, llist) = section(t("Look"));
+    {
+        let s = app.settings();
+        let tb = hbox(6);
+        tb.set_margin_top(8);
+        tb.set_margin_bottom(8);
+        let cur = Rc::new(RefCell::new(s.theme.clone()));
+        let buttons: Rc<RefCell<Vec<(String, gtk::Button)>>> = Rc::new(RefCell::new(vec![]));
+        for (key, _) in crate::theme::CHOICES {
+            let (a, bs, cur2) = (app.clone(), buttons.clone(), cur.clone());
+            let b = chip(theme_name(key), *cur.borrow() == key, None, move || {
+                cur2.replace(key.to_string());
+                a.update_settings(|s| s.update_theme(key));
+                crate::theme::apply(key);
+                for (k, b) in bs.borrow().iter() {
+                    if k == key {
+                        b.add_css_class("lumen-chip-on");
+                    } else {
+                        b.remove_css_class("lumen-chip-on");
+                    }
+                }
+            });
+            tb.append(&b);
+            buttons.borrow_mut().push((key.to_string(), b));
+        }
+        let wrap = vbox(4);
+        wrap.set_margin_start(12);
+        wrap.set_margin_end(12);
+        wrap.set_margin_top(10);
+        wrap.append(&gtk::Label::builder().label(t("Appearance")).xalign(0.0).build());
+        wrap.append(&gtk::ScrolledWindow::builder().child(&tb).vscrollbar_policy(gtk::PolicyType::Never).hscrollbar_policy(gtk::PolicyType::External).propagate_natural_height(true).build());
+        llist.append(&wrap);
+
+        let ab = hbox(6);
+        ab.set_margin_start(12);
+        ab.set_margin_end(12);
+        ab.set_margin_top(8);
+        ab.set_margin_bottom(12);
+        let abuttons: Rc<RefCell<Vec<(usize, gtk::Button)>>> = Rc::new(RefCell::new(vec![]));
+        for (i, acc) in crate::theme::ACCENTS.iter().enumerate() {
+            let (a, bs) = (app.clone(), abuttons.clone());
+            let content = hbox(6);
+            let sw = gtk::Box::builder().css_classes(["lumen-swatch"]).valign(gtk::Align::Center).build();
+            let css = gtk::CssProvider::new();
+            css.load_from_string(&format!(".lumen-swatch {{ background: {}; }}", acc.1));
+            #[allow(deprecated)]
+            sw.style_context().add_provider(&css, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
+            content.append(&sw);
+            content.append(&gtk::Label::new(Some(crate::data::settings::accent_name(i).as_str())));
+            let b = gtk::Button::builder().child(&content).css_classes(["chip"]).build();
+            if s.accent == i {
+                b.add_css_class("lumen-chip-on");
+            }
+            b.connect_clicked(move |_| {
+                a.update_settings(|s| s.update_accent(i));
+                crate::theme::set_accent(i);
+                for (k, b) in bs.borrow().iter() {
+                    if *k == i {
+                        b.add_css_class("lumen-chip-on");
+                    } else {
+                        b.remove_css_class("lumen-chip-on");
+                    }
+                }
+                a.refresh();
+            });
+            ab.append(&b);
+            abuttons.borrow_mut().push((i, b));
+        }
+        let ac = vbox(4);
+        ac.set_margin_start(12);
+        ac.set_margin_top(4);
+        ac.append(&gtk::Label::builder().label(t("Accent color")).xalign(0.0).build());
+        llist.append(&ac);
+        llist.append(&gtk::ScrolledWindow::builder().child(&ab).vscrollbar_policy(gtk::PolicyType::Never).hscrollbar_policy(gtk::PolicyType::External).propagate_natural_height(true).build());
+        llist.append(&switch_row(t("Colour from wallpaper"), Some(t("Use your wallpaper's colour as the accent instead of this app's own")), None, system_accent(), |on| set_system_accent(on)));
+    }
+    col.append(&look);
+
+    // ---- Storage ----
+    let (storage, slist) = section(t("Storage"));
+    {
+        let lib_row = row(t("Library"), None, Some("drive-harddisk-symbolic"));
+        slist.append(&lib_row);
+        let n = app.all_photos().len();
+        let r = lib_row.clone();
+        app.storage_bytes(move |bytes| {
+            let mb = format!("{:.1}", bytes as f64 / 1e6);
+            r.set_subtitle(&plural(n as i64, "{n} photo · {x} MB in private app storage", "{n} photos · {x} MB in private app storage", &[("x", &mb)]));
+        });
+        slist.append(&row(t("Exports"), Some(t("Pictures/Lumen · location removed by default")), Some("folder-pictures-symbolic")));
+    }
+    col.append(&storage);
+
+    // ---- Export defaults ----
+    let (exp, elist) = section(t("Export"));
+    {
+        let s = app.settings().export;
+        let offered = crate::ui::export_sheet::formats();
+        let a = app.clone();
+        elist.append(&choice_row(t("Format"), offered.iter().map(|&f| (f, f.label().to_string())).collect(), Some(if offered.contains(&s.format) { s.format } else { ExportFormat::Jpeg }), None, move |v| {
+            a.update_settings(|s| s.export.format = v)
+        }));
+        let q = adw::SpinRow::with_range(50.0, 100.0, 1.0);
+        q.set_title(t("Quality"));
+        q.set_value(s.quality.clamp(50, 100) as f64);
+        let a = app.clone();
+        q.connect_value_notify(move |r| {
+            let v = r.value() as i32;
+            a.update_settings(|s| s.export.quality = v)
+        });
+        elist.append(&q);
+        let a = app.clone();
+        elist.append(&choice_row(
+            t("Long edge"),
+            crate::ui::export_sheet::SIZES.iter().map(|&d| (d, d.map(|v| v.to_string()).unwrap_or_else(|| t("Full").to_string()))).collect(),
+            Some(s.max_dim),
+            None,
+            move |v| a.update_settings(|s| s.export.max_dim = v),
+        ));
+        let a = app.clone();
+        elist.append(&choice_row(t("Metadata"), MetadataMode::ALL.iter().map(|&m| (m, m.label().to_string())).collect(), Some(s.metadata), None, move |v| {
+            a.update_settings(|s| s.export.metadata = v)
+        }));
+        let wm = adw::EntryRow::builder().title(t("Watermark")).text(s.watermark.clone().unwrap_or_default()).show_apply_button(true).build();
+        wm.set_max_length(60);
+        let a = app.clone();
+        wm.connect_apply(move |e| {
+            let w = e.text().to_string();
+            a.update_settings(|s| s.export.watermark = Some(w).filter(|w| !w.trim().is_empty()))
+        });
+        elist.append(&wm);
+        let a = app.clone();
+        elist.append(&switch_row(t("Embed edit record"), Some(t("Stores the edit settings in the file's EXIF")), None, s.embed_edit_record, move |on| {
+            a.update_settings(|s| s.export.embed_edit_record = on)
+        }));
+        let a = app.clone();
+        elist.append(&switch_row(t("Ultra HDR"), Some(t("Adds a gain map for HDR screens when the edit uses HDR")), None, s.hdr, move |on| a.update_settings(|s| s.export.hdr = on)));
+    }
+    col.append(&exp);
+
+    // ---- Settings file ----
+    let (sf, sflist) = section(t("Settings file"));
+    {
+        let a = app.clone();
+        let r = row(t("Export settings"), Some(t("Privacy switches, accent color and export defaults, in a small file. Never the app lock or its PIN.")), None);
+        let b = button(t("Export"), None, move |_| export_settings(&a));
+        b.set_valign(gtk::Align::Center);
+        r.add_suffix(&b);
+        sflist.append(&r);
+        let a = app.clone();
+        let r = row(t("Import settings"), Some(t("Shows what would change before anything does. The app lock stays as it is.")), None);
+        let b = button(t("Import"), None, move |_| import_settings(&a));
+        b.set_valign(gtk::Align::Center);
+        r.add_suffix(&b);
+        sflist.append(&r);
+    }
+    col.append(&sf);
+
+    // ---- Library backup ----
+    let (lb, lblist) = section(t("Library backup"));
+    {
+        let a = app.clone();
+        let r = row(
+            t("Export library"),
+            Some(t("Every photo and video with its edits, versions, ratings, albums, AI masks, music, your presets and LUTs, in one ZIP file. Not encrypted: keep it somewhere safe.")),
+            None,
+        );
+        let b = button(t("Export"), None, move |_| export_library(&a));
+        b.set_valign(gtk::Align::Center);
+        r.add_suffix(&b);
+        lblist.append(&r);
+        let a = app.clone();
+        let r = row(t("Import library"), Some(t("Adds what's in a LumenCtrl library file. Nothing in your library is replaced or deleted.")), None);
+        let b = button(t("Import"), None, move |_| import_library(&a));
+        b.set_valign(gtk::Align::Center);
+        r.add_suffix(&b);
+        lblist.append(&r);
+    }
+    col.append(&lb);
+
+    // ---- About ----
+    let (about, alist) = section(t("About"));
+    alist.append(&row(t("Network"), Some(t("None. LumenCtrl never goes online: no update checks, no telemetry, no downloads.")), None));
+    alist.append(&row(t("Accounts"), Some(t("None. No sign-in, no cloud, no Adobe or Google services.")), None));
+    alist.append(&row(t("AI masks"), Some(t("DeepLab v3 and Selfie Multiclass (MediaPipe, Apache 2.0) on TensorFlow Lite. Bundled; runs on this phone.")), None));
+    alist.append(&row(t("AI Denoise"), Some(t("NAFNet and U-Net models from Raspberry Pi's AI_denoise (BSD-2-Clause, © 2025 Raspberry Pi Ltd). Bundled; runs on this phone.")), None));
+    alist.append(&models_row());
+    alist.append(&row(t("Licence"), Some(t("GPL-3.0 · source at github.com/VoidedKN0X/LumenCtrl-Linux")), None));
+    alist.append(&row(t("Version"), Some(&f("LumenCtrl {x} · VKNXWorks Ctrl series", &[("x", &env!("CARGO_PKG_VERSION"))])), None));
+    col.append(&about);
+
+    // ---- Quick guide ----
+    let (guide, glist) = section(t("Quick guide"));
+    {
+        let b = vbox(8);
+        b.set_margin_start(16);
+        b.set_margin_end(16);
+        b.set_margin_top(16);
+        b.set_margin_bottom(16);
+        for s in [
+            t("Library: long-press to select · batch rate, flag, album, paste, export, collage"),
+            t("Editor: pinch or double-tap to zoom · hold the compare button for the original"),
+            t("Sliders: double-tap a label to reset"),
+            t("Masks: drag handles on the photo · tap to sample luminance or color ranges"),
+            t("Heal: tap a blemish · drag circles to move source or target"),
+            t("Share any image into Lumen from other apps"),
+        ] {
+            b.append(&label(s, &["dim-label"]));
+        }
+        glist.append(&b);
+    }
+    col.append(&guide);
+    let foot = mono(t("Offline · telemetry-free · on-device GPU"));
+    foot.set_xalign(0.5);
+    col.append(&foot);
+
+    let page = adw::NavigationPage::builder().title(t("Settings")).tag("settings").child(&page_box).build();
+    // Back from a PIN flow: the lock rows show what changed.
+    {
+        let rb = rebuild_privacy.clone();
+        page.connect_shown(move |_| {
+            if let Some(f) = rb.borrow().clone() {
+                f();
+            }
+        });
+    }
+    app.window().push(&page);
+}
+
+/// The bundled models (README table): file, what it does, size, licence.
+pub const MODELS: [(&str, &str, &str); 4] = [
+    ("deeplab_v3.tflite", "AI masks: Subject, Background, People", "Apache-2.0 (Google MediaPipe)"),
+    ("selfie_multiclass.tflite", "AI masks: Face skin, Body skin, Hair, Clothes", "Apache-2.0 (Google MediaPipe)"),
+    ("nafnet_rgb_large.tflite", "AI Denoise: Quality", "BSD-2-Clause (Raspberry Pi AI_denoise)"),
+    ("unet_rgb_fast.tflite", "AI Denoise: Fast", "BSD-2-Clause (Raspberry Pi AI_denoise)"),
+];
+
+fn models_row() -> gtk::Widget {
+    let exp = adw::ExpanderRow::builder().title(t("Licences")).subtitle(t("The bundled AI models")).build();
+    for (file, what, licence) in MODELS {
+        let size = crate::data::paths::model_file(file).and_then(|p| std::fs::metadata(p).ok()).map(|m| format!(" · {:.1} MB", m.len() as f64 / 1e6)).unwrap_or_default();
+        let r = adw::ActionRow::builder().title(glib::markup_escape_text(file)).subtitle(glib::markup_escape_text(&format!("{what} · {licence}{size}"))).build();
+        r.set_subtitle_lines(0);
+        r.add_css_class("property");
+        exp.add_row(&r);
+    }
+    exp.upcast()
+}
+
+fn build_privacy(app: &App, list: &gtk::ListBox, rebuild: &Rc<RefCell<Option<Rc<dyn Fn()>>>>) {
+    while let Some(c) = list.first_child() {
+        list.remove(&c);
+    }
+    let win = app.window();
+    let on = lock::enabled();
+    {
+        let w = win.clone();
+        list.append(&switch_row(t("App lock"), Some(t("Ask for an app PIN (and optionally your fingerprint) when opening LumenCtrl, so nobody else can see your library")), None, on, move |v| {
+            if v {
+                crate::ui::lock::enable(&w);
+            } else {
+                crate::ui::lock::disable(&w);
+            }
+        }));
+    }
+    if on {
+        let w = win.clone();
+        list.append(&nav_row(t("Change app PIN"), Some(&f("At least {x} digits, separate from your phone's PIN", &[("x", &lock::PIN_MIN)])), None, move || crate::ui::lock::change(&w)));
+        let fp_enabled = lock::fingerprint_enabled();
+        let fp = switch_row(t("Unlock with fingerprint"), Some(t("Only strong biometrics such as your fingerprint, checked by the phone's secure hardware. The PIN is still needed after a restart and every 72 hours.")), None, fp_enabled, {
+            let (a, rb) = (app.clone(), rebuild.clone());
+            move |v| {
+                let (a, rb) = (a.clone(), rb.clone());
+                rt::spawn_local(async move {
+                    if v {
+                        let ok = lock::verify_fingerprint().await && rt::run(lock::enable_fingerprint()).await;
+                        if !ok {
+                            a.toast(t("Couldn't set up fingerprint unlock"));
+                        }
+                    } else {
+                        rt::run(lock::disable_fingerprint()).await;
+                    }
+                    if let Some(f) = rb.borrow().clone() {
+                        f();
+                    }
+                });
+            }
+        });
+        if !fp_enabled {
+            // fprintd with an enrolled finger is needed.
+            let fp2 = fp.clone();
+            rt::spawn_local(async move {
+                if !lock::fingerprint_available().await {
+                    fp2.set_subtitle(t("Set up a fingerprint on this phone first"));
+                    fp2.set_sensitive(false);
+                }
+            });
+        }
+        list.append(&fp);
+        let a = app.clone();
+        list.append(&choice_row(t("Lock again"), LockTimeout::ALL.iter().map(|&l| (l, l.label().to_string())).collect(), Some(app.settings().lock_timeout), None, move |v| {
+            a.update_settings(|s| s.update_lock_timeout(v))
+        }));
+    }
+    let s = app.settings();
+    let a = app.clone();
+    let shots = switch_row(t("Hide in screenshots"), Some(&format!("{}\n{}", t("Blocks screenshots and screen recording"), phosh_note())), None, s.hide_in_screenshots, move |v| {
+        a.update_settings(|s| s.update_hide_in_screenshots(v))
+    });
+    list.append(&shots);
+    let a = app.clone();
+    let recents = switch_row(t("Hide in recent apps"), Some(&format!("{}\n{}", t("Blanks the app switcher preview"), phosh_note())), None, s.hide_in_recents, move |v| {
+        a.update_settings(|s| s.update_hide_in_recents(v))
+    });
+    list.append(&recents);
+}
+
+fn export_settings(app: &App) {
+    let d = gtk::FileDialog::builder().title(t("Export settings")).initial_name("LumenCtrl-settings.json").modal(true).build();
+    lock::expect_return();
+    let a = app.clone();
+    d.save(Some(app.window().widget()), gtk::gio::Cancellable::NONE, move |r| {
+        let Ok(file) = r else { return };
+        let Some(path) = file.path() else { return };
+        let json = a.settings().to_file_json();
+        match std::fs::write(&path, json) {
+            Ok(()) => a.toast(t("Settings exported")),
+            Err(e) => a.toast(&f("Couldn't export the settings: {x}", &[("x", &e)])),
+        }
+    });
+}
+
+fn json_filter() -> gtk::gio::ListStore {
+    let filter = gtk::FileFilter::new();
+    filter.set_name(Some("JSON"));
+    filter.add_mime_type("application/json");
+    filter.add_mime_type("text/plain");
+    filter.add_suffix("json");
+    let all = gtk::FileFilter::new();
+    all.set_name(Some(t("All")));
+    all.add_pattern("*");
+    let l = gtk::gio::ListStore::new::<gtk::FileFilter>();
+    l.append(&filter);
+    l.append(&all);
+    l
+}
+
+fn import_settings(app: &App) {
+    let d = gtk::FileDialog::builder().title(t("Import settings")).modal(true).filters(&json_filter()).build();
+    lock::expect_return();
+    let a = app.clone();
+    d.open(Some(app.window().widget()), gtk::gio::Cancellable::NONE, move |r| {
+        let Ok(file) = r else { return };
+        let Some(path) = file.path() else { return };
+        // At most 256 KB, as on Android.
+        let text = std::fs::File::open(&path)
+            .ok()
+            .and_then(|fh| {
+                use std::io::Read;
+                let mut b = vec![];
+                fh.take(256 * 1024).read_to_end(&mut b).ok()?;
+                Some(String::from_utf8_lossy(&b).to_string())
+            })
+            .unwrap_or_default();
+        let incoming = match crate::data::settings::parse_file(&text, crate::theme::ACCENTS.len()) {
+            Ok(i) => i,
+            Err(_) => {
+                a.toast(t("That isn't a LumenCtrl settings file"));
+                return;
+            }
+        };
+        let changes = a.settings().changes_from(&incoming);
+        if changes.is_empty() {
+            a.toast(t("Your settings are already the same as in that file"));
+            return;
+        }
+        let body = format!("{}\n\n{}", t("These settings will be replaced:"), changes.iter().map(|c| format!("{}: {} → {}", c.label, c.from, c.to)).collect::<Vec<_>>().join("\n"));
+        let a2 = a.clone();
+        confirm(a.window().widget(), t("Import these settings?"), &body, t("Import"), false, move || {
+            a2.update_settings(|s| s.apply(&incoming));
+            crate::theme::set_accent(a2.settings().accent);
+            a2.refresh();
+            a2.toast(t("Settings imported"));
+            // The settings page shows the new values.
+            let w = a2.window();
+            if w.nav().visible_page().and_then(|p| p.tag()).as_deref() == Some("settings") {
+                w.pop();
+                open(&a2);
+            }
+        });
+    });
+}
+
+fn export_library(app: &App) {
+    let date = glib::DateTime::now_local().ok().and_then(|d| d.format("%Y-%m-%d").ok()).map(|s| s.to_string()).unwrap_or_default();
+    let d = gtk::FileDialog::builder().title(t("Export library")).initial_name(format!("LumenCtrl-library-{date}.zip")).modal(true).build();
+    lock::expect_return();
+    let a = app.clone();
+    d.save(Some(app.window().widget()), gtk::gio::Cancellable::NONE, move |r| {
+        if let Some(path) = r.ok().and_then(|f| f.path()) {
+            a.export_library(path);
+        }
+    });
+}
+
+fn import_library(app: &App) {
+    let filter = gtk::FileFilter::new();
+    filter.set_name(Some("ZIP"));
+    filter.add_mime_type("application/zip");
+    filter.add_suffix("zip");
+    let all = gtk::FileFilter::new();
+    all.set_name(Some(t("All")));
+    all.add_pattern("*");
+    let l = gtk::gio::ListStore::new::<gtk::FileFilter>();
+    l.append(&filter);
+    l.append(&all);
+    let d = gtk::FileDialog::builder().title(t("Import library")).modal(true).filters(&l).build();
+    lock::expect_return();
+    let a = app.clone();
+    d.open(Some(app.window().widget()), gtk::gio::Cancellable::NONE, move |r| {
+        let Some(path) = r.ok().and_then(|f| f.path()) else { return };
+        let a2 = a.clone();
+        a.inspect_library(path.clone(), move |sum| {
+            let body = f(
+                "{a} new photos and videos ({b} you already have are skipped), {c} albums, {d} presets and {e} LUTs, {g} MB. Only what's missing is added; nothing in your library is replaced or deleted.",
+                &[("a", &sum.new_photos()), ("b", &sum.already_here), ("c", &sum.albums), ("d", &sum.presets), ("e", &sum.luts), ("g", &format!("{:.1}", sum.bytes as f64 / 1e6))],
+            );
+            let a3 = a2.clone();
+            confirm(a2.window().widget(), t("Import this library?"), &body, t("Import"), false, move || a3.import_library(path.clone()));
+        });
+    });
+}
