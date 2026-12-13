@@ -7,5 +7,6 @@ mod i18n;
 mod img;
 mod model;
 mod render;
+mod video;
 
 fn main() {}
