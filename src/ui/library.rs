@@ -763,6 +763,19 @@ pub fn page(win: &Window) -> adw::NavigationPage {
                     crate::ui::editor::open_from_env(&a);
                 }
                 "video" => {
+                    // LUMENCTRL_DO=export:<path> exports the video with its edit at 1080p (device check of the encoders).
+                    if let (Ok(id), Ok(out)) = (std::env::var("LUMENCTRL_OPEN"), std::env::var("LUMENCTRL_DO")) {
+                        if let Some(out) = out.strip_prefix("export:").map(std::path::PathBuf::from) {
+                            let photo = a.catalog().photo(&id);
+                            let params = a.catalog().load_params(&photo);
+                            std::thread::spawn(move || {
+                                let t0 = std::time::Instant::now();
+                                let r = crate::video::export::Clip::open(&photo.original, params)
+                                    .and_then(|c| crate::video::export::export(&[c], &out, 1920, &|_| {}, &std::sync::atomic::AtomicBool::new(false)));
+                                eprintln!("lumenctrl: video export {r:?} after {:?}", t0.elapsed());
+                            });
+                        }
+                    }
                     if let Ok(id) = std::env::var("LUMENCTRL_OPEN") {
                         let photo = a.catalog().photo(&id);
                         a.open(&photo);
