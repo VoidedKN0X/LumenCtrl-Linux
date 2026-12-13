@@ -209,6 +209,11 @@ impl Preview {
         self.0.on_histogram.replace(Some(Box::new(f)));
     }
 
+    /// Stops computing histograms (they cost a small extra render per frame).
+    pub fn clear_histogram(&self) {
+        self.0.on_histogram.replace(None);
+    }
+
     pub fn redraw(&self) {
         self.0.area.queue_render();
     }
