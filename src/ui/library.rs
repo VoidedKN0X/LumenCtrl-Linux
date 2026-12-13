@@ -758,6 +758,13 @@ pub fn page(win: &Window) -> adw::NavigationPage {
                     let v: Vec<String> = a.photos().into_iter().filter(|p| p.is_video()).map(|p| p.id).collect();
                     crate::ui::export_sheet::reel_sheet(&a, v);
                 }
+                // LUMENCTRL_PAGE=editor|video LUMENCTRL_OPEN=<library id>
+                "editor" | "video" => {
+                    if let Ok(id) = std::env::var("LUMENCTRL_OPEN") {
+                        let photo = a.catalog().photo(&id);
+                        a.open(&photo);
+                    }
+                }
                 _ => {}
             }
         });
