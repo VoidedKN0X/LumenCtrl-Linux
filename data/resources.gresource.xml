@@ -4,5 +4,12 @@
     <file alias="style.css">style.css</file>
     <file alias="theme-light.css">theme-light.css</file>
     <file alias="theme-dark.css">theme-dark.css</file>
+    <file alias="icons/scalable/actions/lumenctrl-flag-symbolic.svg">icons/scalable/actions/lumenctrl-flag-symbolic.svg</file>
+    <file alias="icons/scalable/actions/lumenctrl-collage-symbolic.svg">icons/scalable/actions/lumenctrl-collage-symbolic.svg</file>
+    <file alias="icons/scalable/actions/lumenctrl-hdr-symbolic.svg">icons/scalable/actions/lumenctrl-hdr-symbolic.svg</file>
+    <file alias="icons/scalable/actions/lumenctrl-check-symbolic.svg">icons/scalable/actions/lumenctrl-check-symbolic.svg</file>
+    <file alias="icons/scalable/actions/lumenctrl-share-symbolic.svg">icons/scalable/actions/lumenctrl-share-symbolic.svg</file>
+    <file alias="icons/scalable/actions/lumenctrl-usb-symbolic.svg">icons/scalable/actions/lumenctrl-usb-symbolic.svg</file>
+    <file alias="icons/scalable/actions/lumenctrl-reel-symbolic.svg">icons/scalable/actions/lumenctrl-reel-symbolic.svg</file>
   </gresource>
 </gresources>

@@ -28,3 +28,40 @@ entry, .entry { border-radius: 14px; }
 .pin-key { min-width: 72px; min-height: 56px; font-size: 22px; border-radius: 999px; }
 .footer-badges { font-weight: 700; font-size: 0.75em; letter-spacing: 1.5px; color: var(--ctrl-muted); }
 .banner-error { background: var(--ctrl-error-container); color: var(--ctrl-on-error-container); border-radius: 22px; padding: 14px 12px 6px 16px; }
+
+/* ---- Library, settings, export sheet, slideshow, collage, camera import (ui-lib) ---- */
+.lumen-header { padding: 16px 20px 10px 20px; }
+.lumen-pad { padding: 8px 20px 24px 20px; }
+.lumen-wordmark { font-weight: 700; font-size: 20px; letter-spacing: 1px; }
+.lumen-display { font-weight: 700; font-size: 44px; letter-spacing: -1.5px; }
+.lumen-title { font-weight: 600; font-size: 18px; }
+.lumen-value { font-weight: 500; font-size: 12px; }
+.mono-label { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.5px; color: var(--ctrl-muted); }
+.mono-label.lumen-strong { color: var(--window-fg-color); }
+.lumen-dot { min-width: 8px; min-height: 8px; border-radius: 2px; background: var(--accent-bg-color); }
+.lumen-search { min-height: 44px; border-radius: 14px; }
+.lumen-icon-btn { min-width: 44px; min-height: 44px; padding: 0; }
+.lumen-tile-btn { min-width: 44px; min-height: 44px; border-radius: 14px; background: var(--ctrl-raised); }
+.lumen-tile-btn > button { min-width: 44px; min-height: 44px; border-radius: 14px; }
+button.chip, menubutton.chip > button { border-radius: 999px; padding: 6px 14px; min-height: 0; background: var(--ctrl-raised); }
+button.chip.lumen-chip-on, menubutton.chip.lumen-chip-on > button { background: var(--accent-bg-color); color: var(--accent-fg-color); }
+.lumen-swatch { min-width: 12px; min-height: 12px; border-radius: 6px; }
+/* The grid: 20 px sides, 8 px between tiles, room for the floating bar. */
+gridview.lumen-grid { background: transparent; padding: 0 16px 104px 16px; }
+gridview.lumen-grid > child { padding: 4px; background: transparent; }
+.lumen-thumb { border-radius: 14px; background: var(--card-bg-color); }
+.lumen-thumb:focus-visible { outline: 2px solid var(--accent-color); outline-offset: -2px; }
+.lumen-badge { margin: 6px; padding: 2px 5px; border-radius: 6px; background: color-mix(in srgb, var(--window-bg-color) 80%, transparent); }
+.lumen-badge-text { font-size: 11px; font-weight: 500; }
+.lumen-check { margin: 6px; padding: 2px; border-radius: 12px; background: var(--accent-bg-color); color: var(--accent-fg-color); }
+.lumen-ring { border: 3px solid var(--accent-bg-color); border-radius: 14px; }
+.lumen-bar { min-height: 60px; padding: 0 8px; margin: 0 20px 20px 20px; }
+.lumen-bar-main { min-height: 48px; }
+.lumen-menu-item { min-height: 40px; padding: 0 14px; border-radius: 10px; }
+.lumen-busy { background: color-mix(in srgb, var(--window-bg-color) 85%, transparent); }
+.lumen-sheet { padding: 4px 20px 24px 20px; }
+.lumen-slideshow { background: #000; }
+.lumen-slideshow-bar { padding: 16px; }
+.lumen-on-black { color: #fff; }
+.lumen-selbar { padding: 0 4px; }
+.lumen-selbar .lumen-icon-btn, .lumen-selbar .lumen-icon-btn > button { min-width: 40px; }

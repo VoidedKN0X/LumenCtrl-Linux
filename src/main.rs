@@ -34,6 +34,10 @@ fn main() -> glib::ExitCode {
         let s = data::settings::Settings::load();
         theme::init("/com/vknxworks/LumenCtrl", &s.theme);
         theme::set_accent(s.accent as usize);
+        // "Colour from wallpaper": libadwaita's accent (Phosh's accent setting) instead of the Ctrl one.
+        if ui::settings::system_accent() {
+            theme::set_options(true, false);
+        }
         let quit = gio::SimpleAction::new("quit", None);
         let a = app.clone();
         quit.connect_activate(move |_, _| a.quit());
@@ -46,7 +50,8 @@ fn main() -> glib::ExitCode {
     app.connect_open(|app, files, hint| {
         let w = window(app);
         let paths: Vec<std::path::PathBuf> = files.iter().filter_map(|f| f.path()).collect();
-        // "edit" (from a gallery's Edit) opens the first file in the editor; plain opens too, like Android's VIEW/EDIT.
+        // Files on the command line, "Open with" and a gallery's "Edit" (hint "edit") all arrive here:
+        // they are imported once the app is unlocked, and the first one opens in its editor.
         let _ = hint;
         w.open_files(paths, true);
     });
