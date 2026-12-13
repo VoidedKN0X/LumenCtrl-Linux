@@ -98,4 +98,7 @@ or Videos themselves, so LumenCtrl offers to import what appeared there. **Openi
 USB camera is plugged in** needs Android's USB intents; LumenCtrl offers the import while it runs.
 **The phone's screen lock for "Forgot PIN?"**: there is no API for apps to ask for it, so the reset
 is confirmed in the app. **Per-app language** is an Android setting; LumenCtrl follows the phone's
-language.
+language. **Seeing HDR on an HDR screen**: GTK on Phosh has no HDR output and the phone's panel is shown as
+SDR, so the editor offers the HDR visualisation instead; Ultra HDR export is unchanged. **Shake to
+preview a random look** uses the accelerometer through the kernel's IIO interface when it is readable,
+otherwise three quick orientation changes from iio-sensor-proxy.
