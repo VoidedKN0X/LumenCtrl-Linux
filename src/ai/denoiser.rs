@@ -18,7 +18,6 @@ pub enum Model {
 }
 
 impl Model {
-    pub const ALL: [Model; 2] = [Model::Quality, Model::Fast];
     pub fn asset(self) -> &'static str {
         match self {
             Model::Quality => "nafnet_rgb_large.tflite",
@@ -77,6 +76,7 @@ pub fn denoise(src: &Rgba, model: Model, on_progress: &dyn Fn(f32), cancel: &Ato
         return Err(DenoiseError::Failed(format!("unexpected denoise model input {in_shape:?}")));
     }
     let p = in_shape[1];
+    let mut ph = super::Phases::new();
     let mut itp = Interpreter::new(m);
     let (w, h) = (src.w as usize, src.h as usize);
     let px = &src.px;
@@ -102,6 +102,7 @@ pub fn denoise(src: &Rgba, model: Model, on_progress: &dyn Fn(f32), cancel: &Ato
                 return Err(DenoiseError::Cancelled);
             }
             let left = j * stride;
+            ph.mark("band rows + setup");
             let mut sum_in = [0f64; 3];
             for y in 0..p {
                 let sy = reflect((top + y) as i64, h);
@@ -115,7 +116,9 @@ pub fn denoise(src: &Rgba, model: Model, on_progress: &dyn Fn(f32), cancel: &Ato
                     }
                 }
             }
+            ph.mark("tile prep");
             let (_, patch) = itp.run(&input).map_err(DenoiseError::Failed)?;
+            ph.mark("model");
             if patch.len() != p * p * 3 {
                 return Err(DenoiseError::Failed("unexpected denoise model output".into()));
             }
@@ -153,7 +156,9 @@ pub fn denoise(src: &Rgba, model: Model, on_progress: &dyn Fn(f32), cancel: &Ato
                 }
             }
             done += 1;
+            ph.mark("blend");
             on_progress(done as f32 / total as f32);
+            ph.mark("progress callback");
         }
         // Rows [top, top + stride) are final (the last band finishes all its rows).
         let final_rows = (if i == n_h - 1 { p } else { stride }).min(h.saturating_sub(top));
@@ -172,7 +177,10 @@ pub fn denoise(src: &Rgba, model: Model, on_progress: &dyn Fn(f32), cancel: &Ato
         let keep = (p - stride) * w_pad * 3;
         acc[keep..].iter_mut().for_each(|v| *v = 0.0);
     }
+    ph.mark("rows");
     restore_low_frequencies(src, &mut result);
+    ph.mark("coarse tones");
+    ph.report(&format!("denoise {model:?} {w}x{h}, {total} tiles"));
     Ok(result)
 }
 
@@ -393,15 +401,55 @@ mod tests {
         assert!(vo < vi * 0.3, "variance {vi} -> {vo}");
     }
 
-    /// Timing of a whole 12 MP denoise: cargo test --release bench_denoise -- --ignored --nocapture
+    /// Timing of a whole denoise of a synthetic photo (default 1600x1200, LUMEN_AI_BENCH_SIZE=WxH):
+    /// LUMEN_AI_PROFILE=1 cargo test --release bench_denoise -- --ignored --nocapture
     #[test]
     #[ignore = "benchmark"]
     fn bench_denoise() {
-        let src = noisy(4000, 3000);
-        for model in Model::ALL {
+        let (w, h) = std::env::var("LUMEN_AI_BENCH_SIZE")
+            .ok()
+            .and_then(|s| s.split_once('x').and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?))))
+            .unwrap_or((1600, 1200));
+        let src = noisy(w, h);
+        for model in [Model::Quality, Model::Fast] {
             let t = std::time::Instant::now();
             denoise(&src, model, &|_| {}, &AtomicBool::new(false)).unwrap();
-            eprintln!("{model:?} 4000x3000: {:.1} s", t.elapsed().as_secs_f64());
+            eprintln!("bench: {model:?} {w}x{h}: {:.2} s", t.elapsed().as_secs_f64());
         }
+    }
+
+    /// The editor's denoise job without the UI (decode the original, denoise, save the JPEG,
+    /// make the preview copy), on a synthetic noisy JPEG:
+    /// LUMEN_AI_PROFILE=1 cargo test --release bench_pipeline -- --ignored --nocapture
+    #[test]
+    #[ignore = "benchmark"]
+    fn bench_pipeline() {
+        let (w, h) = (1600u32, 1200u32);
+        let dir = std::env::temp_dir().join(format!("lumen-dn-bench-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let orig = dir.join("bench.img");
+        let mut jpg = vec![];
+        jpeg_encoder::Encoder::new(&mut jpg, 92).encode(&noisy(w, h).px, w as u16, h as u16, jpeg_encoder::ColorType::Rgba).unwrap();
+        std::fs::write(&orig, jpg).unwrap();
+        for model in [Model::Fast, Model::Quality] {
+            let t = std::time::Instant::now();
+            let src = crate::media::decode::decode(&orig, MAX_EDGE).unwrap();
+            let t_dec = t.elapsed();
+            let out = denoise(&src, model, &|_| {}, &AtomicBool::new(false)).unwrap();
+            let t_dn = t.elapsed();
+            save(&orig, &out).unwrap();
+            let t_save = t.elapsed();
+            let _preview = out.fit(2048);
+            let t_all = t.elapsed();
+            eprintln!(
+                "bench: pipeline {model:?} {w}x{h}: decode {:.2} s, denoise {:.2} s, save {:.2} s, preview {:.2} s, total {:.2} s",
+                t_dec.as_secs_f64(),
+                (t_dn - t_dec).as_secs_f64(),
+                (t_save - t_dn).as_secs_f64(),
+                (t_all - t_save).as_secs_f64(),
+                t_all.as_secs_f64()
+            );
+        }
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

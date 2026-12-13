@@ -153,17 +153,10 @@ impl Data {
             Data::F(_) => Err("expected an int32 tensor".into()),
         }
     }
-    fn len(&self) -> usize {
-        match self {
-            Data::F(v) => v.len(),
-            Data::I(v) => v.len(),
-        }
-    }
 }
 
 struct TensorInfo {
     shape: Vec<usize>,
-    dtype: DType,
     name: String,
     konst: Option<Data>,
 }
@@ -373,7 +366,7 @@ impl Op {
 }
 
 /// LUMEN_AI_PROFILE=1 prints the time per operator type after each run.
-fn profiling() -> bool {
+pub(crate) fn profiling() -> bool {
     static P: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *P.get_or_init(|| std::env::var_os("LUMEN_AI_PROFILE").is_some())
 }
@@ -471,7 +464,7 @@ impl Model {
                     DType::I32 => Data::I(raw.chunks_exact(4).map(|c| i32::from_le_bytes(c.try_into().unwrap())).collect()),
                 })
             };
-            tensors.push(TensorInfo { shape, dtype, name, konst });
+            tensors.push(TensorInfo { shape, name, konst });
         }
         let inputs: Vec<usize> = fb.ints(sg, 1)?.iter().map(|&i| i as usize).collect();
         let outputs: Vec<usize> = fb.ints(sg, 2)?.iter().map(|&i| i as usize).collect();
@@ -643,9 +636,6 @@ impl Model {
     pub fn input_shape(&self, i: usize) -> &[usize] {
         &self.tensors[self.inputs[i]].shape
     }
-    pub fn output_shape(&self, i: usize) -> &[usize] {
-        &self.tensors[self.outputs[i]].shape
-    }
 }
 
 // ------------------------------------------------------------------------------------------
@@ -703,16 +693,34 @@ pub struct Interpreter {
     model: Arc<Model>,
     slots: Vec<Option<Val>>,
     pool: BufPool,
+    /// LUMEN_AI_PROFILE: (operator type, ms) summed over runs, runs, whole run() time.
+    prof: Vec<(&'static str, f64)>,
+    prof_runs: usize,
+    prof_total: f64,
+}
+
+impl Drop for Interpreter {
+    fn drop(&mut self) {
+        if self.prof_runs > 0 {
+            self.prof.sort_by(|a, b| b.1.total_cmp(&a.1));
+            let ops: f64 = self.prof.iter().map(|p| p.1).sum();
+            let n = self.prof_runs as f64;
+            eprintln!(
+                "tflite profile, {} runs, per run: total {:.1} ms, operators {:.1} ms, interpreter {:.1} ms; {}",
+                self.prof_runs,
+                self.prof_total / n,
+                ops / n,
+                (self.prof_total - ops) / n,
+                self.prof.iter().map(|(name, t)| format!("{name} {:.1} ms", t / n)).collect::<Vec<_>>().join(", ")
+            );
+        }
+    }
 }
 
 impl Interpreter {
     pub fn new(model: Arc<Model>) -> Interpreter {
         let n = model.tensors.len();
-        Interpreter { model, slots: (0..n).map(|_| None).collect(), pool: BufPool::default() }
-    }
-
-    pub fn model(&self) -> &Model {
-        &self.model
+        Interpreter { model, slots: (0..n).map(|_| None).collect(), pool: BufPool::default(), prof: vec![], prof_runs: 0, prof_total: 0.0 }
     }
 
     /// Runs the graph on one float input (NHWC, the model's input shape) and returns the first
@@ -728,16 +736,16 @@ impl Interpreter {
         buf.copy_from_slice(input);
         self.slots[in_idx] = Some(Val { shape, data: Data::F(buf) });
         let profile = profiling();
-        let mut times: Vec<(&'static str, f64)> = vec![];
+        let run_t0 = profile.then(std::time::Instant::now);
         for (ni, node) in model.nodes.iter().enumerate() {
             let t0 = profile.then(std::time::Instant::now);
             let outs = exec(&model, node, &self.slots, &mut self.pool).map_err(|e| format!("operator {ni}: {e}"))?;
             if let Some(t0) = t0 {
                 let name = node.op.name();
                 let dt = t0.elapsed().as_secs_f64() * 1000.0;
-                match times.iter_mut().find(|(n, _)| *n == name) {
+                match self.prof.iter_mut().find(|(n, _)| *n == name) {
                     Some(e) => e.1 += dt,
-                    None => times.push((name, dt)),
+                    None => self.prof.push((name, dt)),
                 }
             }
             if outs.len() != node.outputs.len() {
@@ -764,10 +772,6 @@ impl Interpreter {
                 }
             }
         }
-        if profile {
-            times.sort_by(|a, b| b.1.total_cmp(&a.1));
-            eprintln!("tflite profile: {}", times.iter().map(|(n, t)| format!("{n} {t:.1} ms")).collect::<Vec<_>>().join(", "));
-        }
         let out_idx = model.outputs[0];
         let v = self.slots[out_idx].take().ok_or("model produced no output")?;
         // Anything left over (unused outputs) goes back to the pool.
@@ -777,6 +781,10 @@ impl Interpreter {
             {
                 self.pool.give(b);
             }
+        }
+        if let Some(t0) = run_t0 {
+            self.prof_runs += 1;
+            self.prof_total += t0.elapsed().as_secs_f64() * 1000.0;
         }
         match v.data {
             Data::F(b) => Ok((v.shape, b)),
@@ -825,21 +833,21 @@ fn exec(model: &Model, node: &Node, slots: &[Option<Val>], pool: &mut BufPool) -
         Op::Add(act) => {
             let (sa, a) = inp(0)?;
             let (sb, b) = inp(1)?;
-            let (s, mut o) = binary(pool, sa, a.f()?, sb, b.f()?, |x, y| x + y)?;
+            let (s, mut o) = binary(pool, sa, a.f()?, sb, b.f()?, Bin::Add)?;
             act_par(*act, &mut o);
             one(s, o)
         }
         Op::Mul(act) => {
             let (sa, a) = inp(0)?;
             let (sb, b) = inp(1)?;
-            let (s, mut o) = binary(pool, sa, a.f()?, sb, b.f()?, |x, y| x * y)?;
+            let (s, mut o) = binary(pool, sa, a.f()?, sb, b.f()?, Bin::Mul)?;
             act_par(*act, &mut o);
             one(s, o)
         }
         Op::SqDiff => {
             let (sa, a) = inp(0)?;
             let (sb, b) = inp(1)?;
-            let (s, o) = binary(pool, sa, a.f()?, sb, b.f()?, |x, y| (x - y) * (x - y))?;
+            let (s, o) = binary(pool, sa, a.f()?, sb, b.f()?, Bin::SqDiff)?;
             one(s, o)
         }
         Op::Neg => {
@@ -1180,16 +1188,77 @@ fn unary(pool: &mut BufPool, a: &[f32], f: impl Fn(f32) -> f32 + Sync) -> Vec<f3
 }
 
 /// numpy-style broadcasting binary operator (up to rank 4).
-fn binary(pool: &mut BufPool, sa: &[usize], a: &[f32], sb: &[usize], b: &[f32], f: impl Fn(f32, f32) -> f32 + Sync + Copy) -> Result<(Vec<usize>, Vec<f32>)> {
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Bin {
+    Add,
+    Mul,
+    SqDiff,
+}
+
+impl Bin {
+    #[inline(always)]
+    fn f(self, x: f32, y: f32) -> f32 {
+        match self {
+            Bin::Add => x + y,
+            Bin::Mul => x * y,
+            Bin::SqDiff => (x - y) * (x - y),
+        }
+    }
+}
+
+/// One operand of an element-wise row: a slice, or one value repeated (broadcast).
+#[derive(Clone, Copy)]
+enum Src<'a> {
+    V(&'a [f32]),
+    S(f32),
+}
+
+/// d[i] = op(a[i], b[i]). NEON on aarch64 (the size-optimised release build would not
+/// vectorise these loops, and NAFNet spends half its time in them).
+fn bin_row(op: Bin, d: &mut [f32], a: Src, b: Src) {
+    let n = d.len();
+    if let Src::V(v) = a {
+        assert!(v.len() >= n);
+    }
+    if let Src::V(v) = b {
+        assert!(v.len() >= n);
+    }
+    #[cfg(target_arch = "aarch64")]
+    {
+        // SAFETY: lengths checked above.
+        unsafe { neon::bin_row(op, d, a, b) }
+    }
+    #[cfg(not(target_arch = "aarch64"))]
+    match (a, b) {
+        (Src::V(a), Src::V(b)) => d.iter_mut().zip(a).zip(b).for_each(|((x, p), q)| *x = op.f(*p, *q)),
+        (Src::S(p), Src::V(b)) => d.iter_mut().zip(b).for_each(|(x, q)| *x = op.f(p, *q)),
+        (Src::V(a), Src::S(q)) => d.iter_mut().zip(a).for_each(|(x, p)| *x = op.f(*p, q)),
+        (Src::S(p), Src::S(q)) => d.iter_mut().for_each(|x| *x = op.f(p, q)),
+    }
+}
+
+/// Sum of a slice (NEON on aarch64).
+#[inline(always)]
+fn sum(v: &[f32]) -> f32 {
+    #[cfg(target_arch = "aarch64")]
+    {
+        // SAFETY: reads v.len() floats.
+        unsafe { neon::sum(v.as_ptr(), v.len()) }
+    }
+    #[cfg(not(target_arch = "aarch64"))]
+    {
+        v.iter().sum()
+    }
+}
+
+fn binary(pool: &mut BufPool, sa: &[usize], a: &[f32], sb: &[usize], b: &[f32], op: Bin) -> Result<(Vec<usize>, Vec<f32>)> {
     if sa == sb {
         let mut o = pool.take(a.len());
         let out = par::Out::new(&mut o);
         par::ranges(a.len(), 1 << 15, &|r| {
             // SAFETY: disjoint ranges.
             let d = unsafe { out.slice(r.clone()) };
-            for ((x, p), q) in d.iter_mut().zip(&a[r.clone()]).zip(&b[r]) {
-                *x = f(*p, *q);
-            }
+            bin_row(op, d, Src::V(&a[r.clone()]), Src::V(&b[r]));
         });
         return Ok((sa.to_vec(), o));
     }
@@ -1234,29 +1303,9 @@ fn binary(pool: &mut BufPool, sa: &[usize], a: &[f32], sb: &[usize], b: &[f32], 
             let bb = i0 * tb[0] + i1 * tb[1] + i2 * tb[2];
             // SAFETY: one output row per task index.
             let d = unsafe { out.slice(row * c..(row + 1) * c) };
-            match (ta[3], tb[3]) {
-                (0, 0) => {
-                    let v = f(a[ba], b[bb]);
-                    d.iter_mut().for_each(|x| *x = v);
-                }
-                (0, _) => {
-                    let p = a[ba];
-                    for (x, q) in d.iter_mut().zip(&b[bb..bb + c]) {
-                        *x = f(p, *q);
-                    }
-                }
-                (_, 0) => {
-                    let q = b[bb];
-                    for (x, p) in d.iter_mut().zip(&a[ba..ba + c]) {
-                        *x = f(*p, q);
-                    }
-                }
-                _ => {
-                    for ((x, p), q) in d.iter_mut().zip(&a[ba..ba + c]).zip(&b[bb..bb + c]) {
-                        *x = f(*p, *q);
-                    }
-                }
-            }
+            let sa_ = if ta[3] == 0 { Src::S(a[ba]) } else { Src::V(&a[ba..ba + c]) };
+            let sb_ = if tb[3] == 0 { Src::S(b[bb]) } else { Src::V(&b[bb..bb + c]) };
+            bin_row(op, d, sa_, sb_);
         }
     });
     let shape = os[4 - rank..].to_vec();
@@ -1287,7 +1336,7 @@ fn reduce(pool: &mut BufPool, s: &[usize], a: &[f32], axes: &[i32], keep: bool, 
             // SAFETY: disjoint ranges.
             let d = unsafe { out.slice(r.clone()) };
             for (k, x) in r.zip(d.iter_mut()) {
-                *x = a[k * c..(k + 1) * c].iter().sum::<f32>() * scale;
+                *x = sum(&a[k * c..(k + 1) * c]) * scale;
             }
         });
         return Ok((shape, o));
@@ -1725,6 +1774,75 @@ mod neon {
             vst1q_f32(acc.add(20), c21);
             vst1q_f32(acc.add(24), c30);
             vst1q_f32(acc.add(28), c31);
+        }
+    }
+
+    #[inline(always)]
+    unsafe fn bin_loop(d: &mut [f32], la: impl Fn(usize) -> float32x4_t, lb: impl Fn(usize) -> float32x4_t, f: impl Fn(float32x4_t, float32x4_t) -> float32x4_t, tail: impl Fn(usize) -> f32) {
+        unsafe {
+            let n = d.len();
+            let p = d.as_mut_ptr();
+            let mut i = 0;
+            while i + 4 <= n {
+                vst1q_f32(p.add(i), f(la(i), lb(i)));
+                i += 4;
+            }
+            while i < n {
+                *p.add(i) = tail(i);
+                i += 1;
+            }
+        }
+    }
+
+    pub unsafe fn bin_row(op: super::Bin, d: &mut [f32], a: super::Src, b: super::Src) {
+        use super::{Bin, Src};
+        unsafe {
+            let sq = |x: float32x4_t, y: float32x4_t| {
+                let t = vsubq_f32(x, y);
+                vmulq_f32(t, t)
+            };
+            macro_rules! go {
+                ($la:expr, $lb:expr, $ta:expr, $tb:expr) => {
+                    match op {
+                        Bin::Add => bin_loop(d, $la, $lb, |x, y| vaddq_f32(x, y), |i| op.f($ta(i), $tb(i))),
+                        Bin::Mul => bin_loop(d, $la, $lb, |x, y| vmulq_f32(x, y), |i| op.f($ta(i), $tb(i))),
+                        Bin::SqDiff => bin_loop(d, $la, $lb, sq, |i| op.f($ta(i), $tb(i))),
+                    }
+                };
+            }
+            match (a, b) {
+                (Src::V(a), Src::V(b)) => {
+                    let (pa, pb) = (a.as_ptr(), b.as_ptr());
+                    go!(|i| vld1q_f32(pa.add(i)), |i| vld1q_f32(pb.add(i)), |i| *pa.add(i), |i| *pb.add(i))
+                }
+                (Src::S(x), Src::V(b)) => {
+                    let (va, pb) = (vdupq_n_f32(x), b.as_ptr());
+                    go!(|_| va, |i| vld1q_f32(pb.add(i)), |_| x, |i| *pb.add(i))
+                }
+                (Src::V(a), Src::S(y)) => {
+                    let (pa, vb) = (a.as_ptr(), vdupq_n_f32(y));
+                    go!(|i| vld1q_f32(pa.add(i)), |_| vb, |i| *pa.add(i), |_| y)
+                }
+                (Src::S(x), Src::S(y)) => d.iter_mut().for_each(|v| *v = op.f(x, y)),
+            }
+        }
+    }
+
+    #[inline(always)]
+    pub unsafe fn sum(p: *const f32, n: usize) -> f32 {
+        unsafe {
+            let mut acc = vdupq_n_f32(0.0);
+            let mut i = 0;
+            while i + 4 <= n {
+                acc = vaddq_f32(acc, vld1q_f32(p.add(i)));
+                i += 4;
+            }
+            let mut s = vaddvq_f32(acc);
+            while i < n {
+                s += *p.add(i);
+                i += 1;
+            }
+            s
         }
     }
 
@@ -2197,13 +2315,13 @@ pub(crate) mod tests {
     fn broadcast_and_reduce() {
         let mut pool = BufPool::default();
         let a = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]; // [1,2,1,3]
-        let (s, o) = binary(&mut pool, &[1, 2, 1, 3], &a, &[3], &[10.0, 20.0, 30.0], |x, y| x + y).unwrap();
+        let (s, o) = binary(&mut pool, &[1, 2, 1, 3], &a, &[3], &[10.0, 20.0, 30.0], Bin::Add).unwrap();
         assert_eq!(s, vec![1, 2, 1, 3]);
         close(&o, &[11.0, 22.0, 33.0, 14.0, 25.0, 36.0], 0.0);
-        let (s, o) = binary(&mut pool, &[1, 2, 1, 1], &[2.0, 3.0], &[1, 1, 2, 1], &[1.0, 10.0], |x, y| x * y).unwrap();
+        let (s, o) = binary(&mut pool, &[1, 2, 1, 1], &[2.0, 3.0], &[1, 1, 2, 1], &[1.0, 10.0], Bin::Mul).unwrap();
         assert_eq!(s, vec![1, 2, 2, 1]);
         close(&o, &[2.0, 20.0, 3.0, 30.0], 0.0);
-        let (s, o) = binary(&mut pool, &[1, 1, 2, 3], &a, &[], &[1.0], |x, y| (x - y) * (x - y)).unwrap();
+        let (s, o) = binary(&mut pool, &[1, 1, 2, 3], &a, &[], &[1.0], Bin::SqDiff).unwrap();
         assert_eq!(s, vec![1, 1, 2, 3]);
         close(&o, &[0.0, 1.0, 4.0, 9.0, 16.0, 25.0], 0.0);
         let (s, o) = reduce(&mut pool, &[1, 2, 1, 3], &a, &[-1], true, true).unwrap();
