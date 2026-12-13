@@ -36,7 +36,7 @@ use crate::model::params::{EditParams, Group};
 use crate::ui::app::App;
 use crate::ui::preview::Preview;
 
-pub use vm::{Vm, bg};
+pub use vm::Vm;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Tool {

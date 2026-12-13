@@ -438,41 +438,6 @@ pub async fn wait_unlocked() {
     }
 }
 
-// ---------- "Confirm changes" ----------
-
-type ConfirmRequest = tokio::sync::oneshot::Sender<bool>;
-static CONFIRM_TX: Mutex<Option<async_channel::Sender<ConfirmRequest>>> = Mutex::new(None);
-static CONFIRM_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-
-/// The window answers confirmation requests (see ui::lock).
-pub fn set_confirm_channel(tx: async_channel::Sender<ConfirmRequest>) {
-    *CONFIRM_TX.lock().unwrap() = Some(tx);
-}
-
-/// Asks for the fingerprint or app PIN before a change, when "Confirm changes" is on. False when
-/// cancelled, or when there's no window to ask in (the change is then not sent).
-pub async fn confirm_change() -> bool {
-    let p = prefs_load();
-    if !(p.app_lock && p.lock_changes) {
-        return true;
-    }
-    let _g = CONFIRM_LOCK.lock().await;
-    let last = LAST_CONFIRM.load(Ordering::SeqCst);
-    if last != 0 && now_s() - last < CONFIRM_GRACE_S {
-        return true;
-    }
-    let Some(tx) = CONFIRM_TX.lock().unwrap().clone() else { return false };
-    let (otx, orx) = tokio::sync::oneshot::channel();
-    if tx.send(otx).await.is_err() {
-        return false;
-    }
-    let ok = orx.await.unwrap_or(false);
-    if ok {
-        LAST_CONFIRM.store(now_s(), Ordering::SeqCst);
-    }
-    ok
-}
-
 /// Fingerprint check through fprintd (net.reactivated.Fprint), when the phone has it.
 pub async fn verify_fingerprint() -> bool {
     use gtk::gio;
