@@ -3,6 +3,7 @@
 #![allow(dead_code)]
 
 mod data;
+mod edit;
 mod i18n;
 mod img;
 mod model;
