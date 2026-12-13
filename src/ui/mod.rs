@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 pub mod app;
 pub mod editor;
+pub mod export_sheet;
 pub mod widgets;
 pub mod library;
 pub mod lock;

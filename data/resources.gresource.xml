@@ -4,5 +4,17 @@
     <file alias="style.css">style.css</file>
     <file alias="theme-light.css">theme-light.css</file>
     <file alias="theme-dark.css">theme-dark.css</file>
+    <!-- photo editor -->
+    <file alias="icons/scalable/actions/lumenctrl-presets-symbolic.svg">icons/scalable/actions/lumenctrl-presets-symbolic.svg</file>
+    <file alias="icons/scalable/actions/lumenctrl-tune-symbolic.svg">icons/scalable/actions/lumenctrl-tune-symbolic.svg</file>
+    <file alias="icons/scalable/actions/lumenctrl-layers-symbolic.svg">icons/scalable/actions/lumenctrl-layers-symbolic.svg</file>
+    <file alias="icons/scalable/actions/lumenctrl-heal-symbolic.svg">icons/scalable/actions/lumenctrl-heal-symbolic.svg</file>
+    <file alias="icons/scalable/actions/lumenctrl-text-symbolic.svg">icons/scalable/actions/lumenctrl-text-symbolic.svg</file>
+    <file alias="icons/scalable/actions/lumenctrl-crop-symbolic.svg">icons/scalable/actions/lumenctrl-crop-symbolic.svg</file>
+    <file alias="icons/scalable/actions/lumenctrl-compare-symbolic.svg">icons/scalable/actions/lumenctrl-compare-symbolic.svg</file>
+    <file alias="icons/scalable/actions/lumenctrl-magic-symbolic.svg">icons/scalable/actions/lumenctrl-magic-symbolic.svg</file>
+    <file alias="icons/scalable/actions/lumenctrl-brush-symbolic.svg">icons/scalable/actions/lumenctrl-brush-symbolic.svg</file>
+    <file alias="icons/scalable/actions/lumenctrl-invert-symbolic.svg">icons/scalable/actions/lumenctrl-invert-symbolic.svg</file>
+    <file alias="icons/scalable/actions/lumenctrl-straighten-symbolic.svg">icons/scalable/actions/lumenctrl-straighten-symbolic.svg</file>
   </gresource>
 </gresources>
