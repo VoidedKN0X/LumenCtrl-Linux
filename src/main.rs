@@ -2,6 +2,7 @@
 //! LumenCtrl for Linux phones: a private, offline photo and video editor, on GTK4/libadwaita.
 #![allow(dead_code)]
 
+mod ai;
 mod data;
 mod i18n;
 mod img;
