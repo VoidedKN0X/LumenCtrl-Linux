@@ -7,6 +7,7 @@
  "Dark": "Sombre",
  "GPL-3.0 · source at github.com/VoidedKN0X/LumenCtrl-Linux": "GPL-3.0 · code source sur github.com/VoidedKN0X/LumenCtrl-Linux",
  "Licences": "Licences",
+ "LumenCtrl": "LumenCtrl",
  "LumenCtrl is about to change something on your server. Enter your app PIN or use your fingerprint.": "LumenCtrl va modifier quelque chose. Saisissez votre code PIN de l'application ou utilisez votre empreinte digitale.",
  "LumenCtrl offers the import when one is plugged in while it is open. SD card readers show up in Import instead.": "LumenCtrl propose l'importation lorsqu'un appareil est branché pendant que l'application est ouverte. Les lecteurs de cartes SD apparaissent plutôt dans Importer.",
  "None. LumenCtrl never goes online: no update checks, no telemetry, no downloads.": "Aucune. LumenCtrl ne se connecte jamais à Internet : pas de vérification de mises à jour, pas de télémétrie, pas de téléchargements.",

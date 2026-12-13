@@ -191,19 +191,27 @@ def norm(s):
     s = re.sub(r"%(\d+\$)?[sd]|\{[^}]*\}", "{}", s)
     return s.replace("…", "...").replace("’", "'").strip()
 
+LABEL_FILES = {"params.rs", "presets.rs", "overlay.rs", "theme.rs", "settings.rs", "catalog.rs", "denoiser.rs", "segmenter.rs", "encode.rs", "exif.rs"}
+
 def table(crate, res):
     used = set()
+    labels = set()
     for root, _, files in os.walk(os.path.join(crate, "src")):
         for f in files:
             if f.endswith(".rs"):
                 s = open(os.path.join(root, f)).read()
-                used |= set(re.findall(r'(?<![A-Za-z0-9_])[tf]\("((?:[^"\\]|\\.)*)"', s))
+                used |= set(re.findall(r'(?<![A-Za-z0-9_])[tf]\(\s*"((?:[^"\\]|\\.)*)"', s))
+                # Labels kept in tables (model enums, accents, settings) are shown through t(label):
+                # take every literal there that is an Android English string.
+                if f in LABEL_FILES:
+                    labels |= set(LIT.findall(s))
                 for one, other in re.findall(r'(?<![A-Za-z0-9_])plural\([^,]+,\s*"((?:[^"\\]|\\.)*)",\s*"((?:[^"\\]|\\.)*)"', s):
                     used |= {one, other}
     a = android(res)
     by_en = {}
     for k, v in a["en"].items():
         by_en.setdefault(norm(v), k)
+    used |= {x for x in labels if norm(x) in by_en}
     os.makedirs(os.path.join(crate, "data", "i18n"), exist_ok=True)
     missing = []
     tables = {l: {} for l in ["nl", "fr", "de"]}
