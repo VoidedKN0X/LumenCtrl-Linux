@@ -83,21 +83,6 @@ pub fn open(app: &App, id: &str) {
     ed.start();
 }
 
-/// Test hook (like the other ports): `LUMENCTRL_PAGE=video LUMENCTRL_OPEN=<library id>` opens
-/// that video in the editor at start. Call once the library page is up; true when it opened one.
-pub fn open_from_env(app: &App) -> bool {
-    let page = std::env::var("LUMENCTRL_PAGE").unwrap_or_default();
-    let Ok(id) = std::env::var("LUMENCTRL_OPEN") else { return false };
-    if !matches!(page.as_str(), "video" | "video-editor" | "editor") || !crate::data::catalog::is_photo_id(&id) {
-        return false;
-    }
-    if !app.catalog().photo(&id).is_video() {
-        return false;
-    }
-    open(app, &id);
-    true
-}
-
 /// The editor's shared state; cheap to clone. Signal handlers hold a [`WeakEd`].
 #[derive(Clone)]
 pub(super) struct Ed(Rc<Inner>);
@@ -326,7 +311,8 @@ impl Ed {
         let w = self.weak();
         me.busy_cancel.connect_clicked(move |_| {
             if let Some(ed) = w.up() {
-                if let Some(c) = ed.0.busy_flag.borrow().as_ref() {
+                let c_now = ed.0.busy_flag.borrow().clone();
+                if let Some(c) = c_now.as_ref() {
                     c.store(true, std::sync::atomic::Ordering::Relaxed);
                 }
             }

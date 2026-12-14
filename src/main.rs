@@ -3,6 +3,30 @@
 //! Every change is non-destructive, AI masks, AI Denoise and HDR run on the phone, and it never
 //! goes online.
 
+/// A test or debug hook from the environment (`<APP>_TAB`, …): only in builds with the
+/// `testhooks` feature; release builds don't read (or contain) them.
+#[macro_export]
+macro_rules! hook {
+    ($name:literal) => {{
+        #[cfg(feature = "testhooks")]
+        let v = std::env::var($name);
+        #[cfg(not(feature = "testhooks"))]
+        let v: ::std::result::Result<String, ::std::env::VarError> = Err(std::env::VarError::NotPresent);
+        v
+    }};
+}
+
+/// Forgets a test hook once it has been used (testhooks builds only).
+#[macro_export]
+macro_rules! unhook {
+    ($name:literal) => {{
+        #[cfg(feature = "testhooks")]
+        unsafe {
+            std::env::remove_var($name)
+        };
+    }};
+}
+
 mod ai;
 mod data;
 mod edit;
@@ -24,7 +48,7 @@ pub const APP_ID: &str = "com.vknxworks.LumenCtrl";
 /// LUMENCTRL_TEST=1 runs a separate test instance: its own app ID and keyring items, so it never
 /// talks to a running LumenCtrl (point XDG_CONFIG_HOME, XDG_DATA_HOME and XDG_CACHE_HOME elsewhere too).
 pub fn app_id() -> &'static str {
-    if std::env::var("LUMENCTRL_TEST").as_deref() == Ok("1") { "com.vknxworks.LumenCtrl.Test" } else { APP_ID }
+    if crate::hook!("LUMENCTRL_TEST").as_deref() == Ok("1") { "com.vknxworks.LumenCtrl.Test" } else { APP_ID }
 }
 
 fn main() -> glib::ExitCode {

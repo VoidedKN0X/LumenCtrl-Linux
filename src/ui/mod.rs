@@ -13,4 +13,5 @@ pub mod slideshow;
 pub mod video_editor;
 pub mod window;
 pub mod blurbar;
+#[cfg(feature = "testhooks")]
 pub mod frametest;

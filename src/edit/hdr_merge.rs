@@ -65,6 +65,7 @@ pub struct HdrResult {
     pub sdr: Rgba,
     /// log2(HDR/SDR) / [HEADROOM_STOPS] × 255, (w/2)×(h/2) (at least 1×1), bilinear-downscaled as on Android.
     pub gain_map: Gray,
+    #[cfg_attr(not(test), allow(dead_code))]
     pub params: GainMapParams,
 }
 

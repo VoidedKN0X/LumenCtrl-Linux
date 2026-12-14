@@ -55,34 +55,6 @@ pub struct Probe {
     pub orientation: u32,
 }
 
-/// Header-only look at a file: format, sizes and orientation. Reads only the start of the file unless the
-/// needed header lies further in.
-pub fn probe(path: &Path) -> Option<Probe> {
-    use std::io::Read;
-    let mut f = std::fs::File::open(path).ok()?;
-    let mut head = Vec::new();
-    f.by_ref().take(1 << 20).read_to_end(&mut head).ok()?;
-    if let Some(p) = probe_bytes(&head) {
-        return Some(p);
-    }
-    if head.len() < 1 << 20 {
-        return None;
-    }
-    probe_bytes(&std::fs::read(path).ok()?)
-}
-
-/// Upright size only (BitmapFactory inJustDecodeBounds + the EXIF rotation, as Catalog.readMeta does).
-/// For formats without a header parser here, the picture is decoded through GTK to learn it.
-pub fn size(path: &Path) -> Option<(u32, u32)> {
-    if let Some(p) = probe(path) {
-        return Some((p.width, p.height));
-    }
-    let b = std::fs::read(path).ok()?;
-    let t = gdk_texture(&b).ok()?;
-    use gtk::prelude::TextureExt;
-    Some((t.width() as u32, t.height() as u32))
-}
-
 /// The probe of a file already in memory.
 pub fn probe_bytes(b: &[u8]) -> Option<Probe> {
     let exif_o = || exif::find_tiff(b).and_then(Exif::parse).map(|e| e.orientation()).unwrap_or(1);

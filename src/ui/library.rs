@@ -659,11 +659,8 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     }
     // LUMENCTRL_TEST_FRAMES=12 (test instances): after 12 s, scrolls the library for 4 s and prints
     // the frame times (with or without blur: CTRL_BLUR=0).
-    if crate::app_id().ends_with(".Test") {
-        if let Some(secs) = std::env::var("LUMENCTRL_TEST_FRAMES").ok().and_then(|v| v.parse().ok()) {
-            crate::ui::frametest::schedule(&main, secs);
-        }
-    }
+    #[cfg(feature = "testhooks")]
+    crate::ui::frametest::schedule(&main, "LUMENCTRL_TEST_FRAMES");
     let page = adw::NavigationPage::builder().title("LumenCtrl").tag("library").child(&overlay).build();
 
     // Escape (or Back) leaves the selection.
@@ -732,8 +729,8 @@ pub fn page(win: &Window) -> adw::NavigationPage {
 
     // LUMENCTRL_SHOT=<file.png>: saves a picture of the window after a few seconds (layout checks
     // without a screenshot tool), LUMENCTRL_SHOT_SECS sets the wait.
-    if let Ok(path) = std::env::var("LUMENCTRL_SHOT") {
-        let secs = std::env::var("LUMENCTRL_SHOT_SECS").ok().and_then(|s| s.parse().ok()).unwrap_or(5);
+    if let Ok(path) = crate::hook!("LUMENCTRL_SHOT") {
+        let secs = crate::hook!("LUMENCTRL_SHOT_SECS").ok().and_then(|s| s.parse().ok()).unwrap_or(5);
         let w = win.widget().clone();
         glib::timeout_add_local_once(std::time::Duration::from_secs(secs), move || {
             let paintable = gtk::WidgetPaintable::new(Some(&w));
@@ -753,7 +750,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     unsafe { page.set_data("lib", lib.clone()) };
 
     // LUMENCTRL_PAGE=<select|settings|camera|slideshow|collage|export|reel> opens a screen directly (device checks).
-    if let Ok(p) = std::env::var("LUMENCTRL_PAGE") {
+    if let Ok(p) = crate::hook!("LUMENCTRL_PAGE") {
         let a = app.clone();
         let done = Rc::new(Cell::new(false));
         app.on_refresh(move || {
@@ -778,7 +775,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
                 }
                 "video" => {
                     // LUMENCTRL_DO=export:<path> exports the video with its edit at 1080p (device check of the encoders).
-                    if let (Ok(id), Ok(out)) = (std::env::var("LUMENCTRL_OPEN"), std::env::var("LUMENCTRL_DO")) {
+                    if let (Ok(id), Ok(out)) = (crate::hook!("LUMENCTRL_OPEN"), crate::hook!("LUMENCTRL_DO")) {
                         if let Some(out) = out.strip_prefix("export:").map(std::path::PathBuf::from) {
                             let photo = a.catalog().photo(&id);
                             let params = a.catalog().load_params(&photo);
@@ -790,7 +787,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
                             });
                         }
                     }
-                    if let Ok(id) = std::env::var("LUMENCTRL_OPEN") {
+                    if let Ok(id) = crate::hook!("LUMENCTRL_OPEN") {
                         let photo = a.catalog().photo(&id);
                         a.open(&photo);
                     }

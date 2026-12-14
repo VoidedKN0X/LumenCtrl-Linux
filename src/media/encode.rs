@@ -19,6 +19,7 @@ pub enum ExportFormat {
 impl ExportFormat {
     pub const ALL: [ExportFormat; 5] = [ExportFormat::Jpeg, ExportFormat::Png, ExportFormat::WebP, ExportFormat::Heic, ExportFormat::Avif];
 
+    #[cfg(test)]
     pub fn label(self) -> &'static str {
         match self {
             ExportFormat::Jpeg => "JPEG",
@@ -28,7 +29,6 @@ impl ExportFormat {
             ExportFormat::Avif => "AVIF",
         }
     }
-
     pub fn ext(self) -> &'static str {
         match self {
             ExportFormat::Jpeg => "jpg",
@@ -36,16 +36,6 @@ impl ExportFormat {
             ExportFormat::WebP => "webp",
             ExportFormat::Heic => "heic",
             ExportFormat::Avif => "avif",
-        }
-    }
-
-    pub fn mime(self) -> &'static str {
-        match self {
-            ExportFormat::Jpeg => "image/jpeg",
-            ExportFormat::Png => "image/png",
-            ExportFormat::WebP => "image/webp",
-            ExportFormat::Heic => "image/heic",
-            ExportFormat::Avif => "image/avif",
         }
     }
 
@@ -80,10 +70,6 @@ impl ExportFormat {
         }
     }
 
-    /// The formats this system can write, in menu order.
-    pub fn available_all() -> Vec<ExportFormat> {
-        Self::ALL.into_iter().filter(|f| f.available()).collect()
-    }
 }
 
 /// Baseline JPEG, 4:2:0 like Android's encoder, quality 1..100.

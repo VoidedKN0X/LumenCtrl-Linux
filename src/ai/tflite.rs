@@ -368,7 +368,7 @@ impl Op {
 /// LUMEN_AI_PROFILE=1 prints the time per operator type after each run.
 pub(crate) fn profiling() -> bool {
     static P: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *P.get_or_init(|| std::env::var_os("LUMEN_AI_PROFILE").is_some())
+    *P.get_or_init(|| crate::hook!("LUMENCTRL_AI_PROFILE").ok().is_some())
 }
 
 struct Node {

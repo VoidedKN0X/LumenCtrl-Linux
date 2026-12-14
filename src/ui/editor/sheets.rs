@@ -73,7 +73,8 @@ fn fill_versions(w: &super::WeakEditor, list: &gtk::Box, dialog: &std::rc::Rc<st
             if let Some(ed) = w2.upgrade() {
                 ed.restore_version(&v2);
             }
-            if let Some(d) = d2.borrow().as_ref() {
+            let d_now = d2.borrow().clone();
+            if let Some(d) = d_now.as_ref() {
                 d.close();
             }
         });

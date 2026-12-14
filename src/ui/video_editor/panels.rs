@@ -1106,7 +1106,7 @@ mod tests {
         std::fs::write(&bad, "hello").unwrap();
         let e = import_lut(&bad).unwrap_err();
         assert!(e.starts_with("Not a usable 3D LUT"), "{e}");
-        unsafe { std::env::remove_var("LUMENCTRL_DATA") };
+        crate::unhook!("LUMENCTRL_DATA");
         let _ = std::fs::remove_dir_all(d);
     }
 }

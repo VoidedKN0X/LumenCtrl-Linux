@@ -28,10 +28,6 @@ impl Rgb {
     fn rgba(self, a: f32) -> String {
         format!("rgba({}, {}, {}, {a})", byte(self.0), byte(self.1), byte(self.2))
     }
-    /// Mixes towards [o] by [f] (Compose's lerp).
-    pub fn lerp(self, o: Rgb, f: f32) -> Rgb {
-        Rgb(self.0 + (o.0 - self.0) * f, self.1 + (o.1 - self.1) * f, self.2 + (o.2 - self.2) * f)
-    }
 }
 
 fn rgb(hex: u32) -> Rgb {
@@ -174,6 +170,8 @@ fn css(dark: bool, black: bool) -> String {
         (f, parse(a.3), ink)
     };
     let bg = if black && dark { Rgb(0.0, 0.0, 0.0) } else { t.background };
+    // The page colour under the page inside the bars' blur (HazeStyle backgroundColor).
+    crate::ui::blurbar::set_backdrop(bg.0, bg.1, bg.2);
     // The fixed parts of the Ctrl palette (SignalDark / SignalLight and LumenCtrl's extra tokens).
     let (dim, error, on_error, warn, critical, second, container, on_container, error_box, on_error_box, stale) = if dark {
         ("#7A7E87", "#FB7185", "#000000", "#FBCB6B", "#FFB4AB", "#22D3EE", "#0F3D2E", "#A7F3D0", "#93000A", "#FFDAD6", "#2A2416")

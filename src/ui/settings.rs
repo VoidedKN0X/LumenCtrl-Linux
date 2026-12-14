@@ -310,7 +310,8 @@ pub fn open(app: &App) {
     {
         let rb = rebuild_privacy.clone();
         page.connect_shown(move |_| {
-            if let Some(f) = rb.borrow().clone() {
+            let f_now = rb.borrow().clone();
+            if let Some(f) = f_now {
                 f();
             }
         });
@@ -371,7 +372,8 @@ fn build_privacy(app: &App, list: &gtk::ListBox, rebuild: &Rc<RefCell<Option<Rc<
                     } else {
                         rt::run(lock::disable_fingerprint()).await;
                     }
-                    if let Some(f) = rb.borrow().clone() {
+                    let f_now = rb.borrow().clone();
+                    if let Some(f) = f_now {
                         f();
                     }
                 });

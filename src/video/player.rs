@@ -151,15 +151,13 @@ impl Player {
     pub fn info(&self) -> VideoInfo {
         self.inner.borrow().info.clone()
     }
-    pub fn duration_ms(&self) -> i64 {
-        self.inner.borrow().info.duration_ms.max(1)
-    }
     pub fn position_ms(&self) -> i64 {
         self.inner.borrow().position_ms()
     }
     pub fn is_playing(&self) -> bool {
         self.inner.borrow().playing
     }
+    #[cfg(test)]
     /// The last playback error, if any.
     pub fn error(&self) -> Option<String> {
         self.inner.borrow().error.clone()

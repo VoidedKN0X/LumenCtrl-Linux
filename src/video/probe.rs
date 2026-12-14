@@ -95,15 +95,6 @@ pub fn has_audio(path: &Path) -> bool {
     discover(path).map(|i| !i.audio_streams().is_empty()).unwrap_or(false)
 }
 
-/// An audio file's duration in ms (music).
-pub fn audio_duration_ms(path: &Path) -> Option<i64> {
-    let info = discover(path).ok()?;
-    if info.audio_streams().is_empty() {
-        return None;
-    }
-    info.duration().map(|d| d.mseconds() as i64)
-}
-
 #[cfg(test)]
 mod tests {
     use super::super::testclip;

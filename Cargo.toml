@@ -5,6 +5,10 @@ edition = "2024"
 license = "GPL-3.0-only"
 description = "LumenCtrl for Linux phones: a private, offline photo and video editor (GTK4/libadwaita)"
 
+[features]
+# Test and debug hooks (LUMENCTRL_TEST, _TAB, _PAGE, …, the frame test): off in releases.
+testhooks = []
+
 [dependencies]
 tracing = { version = "0.1", default-features = false, features = ["std"] }
 gtk = { package = "gtk4", version = "0.11", features = ["v4_20"] }

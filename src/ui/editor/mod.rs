@@ -211,11 +211,6 @@ thread_local! {
     static OPEN: RefCell<Vec<Editor>> = const { RefCell::new(Vec::new()) };
 }
 
-/// The editor on top, if one is open.
-pub fn current() -> Option<Editor> {
-    OPEN.with(|o| o.borrow().last().cloned())
-}
-
 fn open_editor(app: &App, photo: Photo) -> Editor {
     let ed = Editor::new(app, photo);
     OPEN.with(|o| o.borrow_mut().push(ed.clone()));
@@ -227,10 +222,10 @@ fn open_editor(app: &App, photo: Photo) -> Editor {
 /// For checking the editor on a device: LUMENCTRL_PAGE=editor LUMENCTRL_OPEN=<library id> opens
 /// that photo once the library shows. Returns whether it opened something.
 pub fn open_from_env(app: &App) -> bool {
-    if std::env::var("LUMENCTRL_PAGE").as_deref() != Ok("editor") {
+    if crate::hook!("LUMENCTRL_PAGE").as_deref() != Ok("editor") {
         return false;
     }
-    let Ok(id) = std::env::var("LUMENCTRL_OPEN") else { return false };
+    let Ok(id) = crate::hook!("LUMENCTRL_OPEN") else { return false };
     if !crate::data::catalog::is_photo_id(&id) {
         return false;
     }
@@ -242,7 +237,7 @@ pub fn open_from_env(app: &App) -> bool {
     let ed = open_editor(app, photo);
     // Optional: LUMENCTRL_TOOL=presets|edit|masks|heal|layers|crop starts in that tool; for Edit,
     // a group may follow ("edit:curve").
-    if let Ok(name) = std::env::var("LUMENCTRL_TOOL") {
+    if let Ok(name) = crate::hook!("LUMENCTRL_TOOL") {
         let (name, group) = name.split_once(':').unwrap_or((name.as_str(), ""));
         if let Some(g) = Group::ALL.into_iter().find(|g| g.label().eq_ignore_ascii_case(group)) {
             ed.set_st(|s| s.group = g);
@@ -262,7 +257,7 @@ pub fn open_from_env(app: &App) -> bool {
     }
     // Optional: LUMENCTRL_DO=auto|ai:<KIND>|denoise:fast|denoise:quality|remove runs one action after
     // the photo loaded, for checking the heavy work on a device (timings go to stderr).
-    if let Ok(action) = std::env::var("LUMENCTRL_DO") {
+    if let Ok(action) = crate::hook!("LUMENCTRL_DO") {
         let ed = ed.clone();
         gtk::glib::timeout_add_local_once(std::time::Duration::from_secs(2), move || {
             let t0 = std::time::Instant::now();
@@ -288,7 +283,9 @@ impl Editor {
         let preview = Preview::new();
         let page = adw::NavigationPage::builder().title(t("Edit")).tag("editor").build();
         let undo = gtk::Button::from_icon_name("edit-undo-symbolic");
+        undo.set_tooltip_text(Some(t("Undo")));
         let redo = gtk::Button::from_icon_name("edit-redo-symbolic");
+        redo.set_tooltip_text(Some(t("Redo")));
         let export = gtk::Button::from_icon_name("document-save-symbolic");
         let paste = gio::SimpleAction::new("paste", None);
         let inner = Inner {
@@ -439,7 +436,8 @@ impl Editor {
                 return;
             }
             ed.preview_shake_look();
-            if let Some(fire) = ed.0.egg.borrow().clone() {
+            let fire_now = ed.0.egg.borrow().clone();
+            if let Some(fire) = fire_now {
                 fire(t("Shaken, not stirred 🍸"));
             }
         });

@@ -1042,7 +1042,7 @@ mod tests {
         let z2 = root.join("cancel.zip");
         assert!(matches!(export(&z2, &|_, _| {}, &yes), Err(ArchiveError::Cancelled)));
         assert!(!z2.exists() && !PathBuf::from(format!("{}.part", z2.display())).exists());
-        unsafe { std::env::remove_var("LUMENCTRL_DATA") };
+        crate::unhook!("LUMENCTRL_DATA");
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -1079,7 +1079,7 @@ mod tests {
         assert!(matches!(import(&z2, &|_, _| {}, &no), Err(ArchiveError::NotALibrary)));
         assert!(matches!(inspect(&z2, &no), Err(ArchiveError::NotALibrary)));
         assert_eq!(std::fs::read_dir(&lib).unwrap().count(), 0);
-        unsafe { std::env::remove_var("LUMENCTRL_DATA") };
+        crate::unhook!("LUMENCTRL_DATA");
         let _ = std::fs::remove_dir_all(&root);
     }
 }

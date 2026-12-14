@@ -25,11 +25,6 @@ pub fn make_reel(videos: &[(PathBuf, EditParams)], out: &Path, max_edge: u32, pr
     export::export(&clips, out, max_edge, progress, cancel)
 }
 
-/// File name for a reel (`Lumen_reel_<stamp>_1.mp4`).
-pub fn reel_name() -> String {
-    export::output_name(true, 1)
-}
-
 #[cfg(test)]
 mod tests {
     use super::super::{probe::probe, testclip};

@@ -107,24 +107,6 @@ impl ExportFormat {
             Self::Avif => "AVIF",
         }
     }
-    pub fn ext(self) -> &'static str {
-        match self {
-            Self::Jpeg => "jpg",
-            Self::Png => "png",
-            Self::Webp => "webp",
-            Self::Heic => "heic",
-            Self::Avif => "avif",
-        }
-    }
-    pub fn mime(self) -> &'static str {
-        match self {
-            Self::Jpeg => "image/jpeg",
-            Self::Png => "image/png",
-            Self::Webp => "image/webp",
-            Self::Heic => "image/heic",
-            Self::Avif => "image/avif",
-        }
-    }
     /// HEIC and AVIF are written without EXIF (so without any metadata).
     pub fn heif(self) -> bool {
         matches!(self, Self::Heic | Self::Avif)
@@ -358,6 +340,7 @@ impl Settings {
     }
 
     /// What these settings are now, in the shape of a file (to see whether a file changes anything).
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn current(&self) -> Incoming {
         Incoming { hide_in_screenshots: self.hide_in_screenshots, hide_in_recents: self.hide_in_recents, accent: self.accent, export: self.export.clone() }
     }

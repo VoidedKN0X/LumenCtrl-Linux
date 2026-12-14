@@ -73,14 +73,6 @@ pub fn add(lut: CubeLut, name: &str) -> std::io::Result<LutInfo> {
     Ok(info)
 }
 
-/// Imports a `.cube` file's text: parses it and stores it.
-pub fn import_cube(text: &str, file_name: &str) -> Result<LutInfo, String> {
-    let lut = cube_lut::parse(text)?;
-    let fallback = file_name.trim_end_matches(".cube").trim_end_matches(".CUBE").to_string();
-    let name = lut.title.clone().unwrap_or(fallback);
-    add(lut, &name).map_err(|e| e.to_string())
-}
-
 /// Adds a LUT file from a library backup under its own id, unless one with that id is already here.
 pub fn restore(info: &LutInfo, file: &std::path::Path) -> bool {
     let _g = LOCK.lock().unwrap();

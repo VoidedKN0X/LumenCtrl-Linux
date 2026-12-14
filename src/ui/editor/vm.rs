@@ -546,7 +546,7 @@ impl Editor {
                 Ok(out.fit(PREVIEW_DIM))
             },
             move |r| {
-                if std::env::var_os("LUMENCTRL_DO").is_some() {
+                if crate::hook!("LUMENCTRL_DO").ok().is_some() {
                     eprintln!("lumenctrl: denoise finished after {:?}", t0.elapsed());
                 }
                 let Some(ed) = w.upgrade() else { return };

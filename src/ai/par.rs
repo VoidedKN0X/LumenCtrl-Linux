@@ -41,7 +41,7 @@ thread_local! {
 fn pool() -> &'static Pool {
     static POOL: OnceLock<&'static Pool> = OnceLock::new();
     POOL.get_or_init(|| {
-        let threads = std::env::var("LUMENCTRL_AI_THREADS")
+        let threads = crate::hook!("LUMENCTRL_AI_THREADS")
             .ok()
             .and_then(|v| v.parse::<usize>().ok())
             .unwrap_or_else(|| std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).min(MAX_THREADS))

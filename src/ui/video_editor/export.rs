@@ -288,7 +288,7 @@ mod tests {
         let a = gallery.join("x.mp4");
         std::fs::write(&a, b"1").unwrap();
         assert_eq!(unique(&gallery, &a), gallery.join("x-2.mp4"));
-        unsafe { std::env::remove_var("LUMENCTRL_DATA") };
+        crate::unhook!("LUMENCTRL_DATA");
         let _ = std::fs::remove_dir_all(d);
     }
 }

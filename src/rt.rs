@@ -17,7 +17,7 @@ pub fn rt() -> &'static Runtime {
     RT.get_or_init(|| {
         tokio::runtime::Builder::new_multi_thread()
             .worker_threads(4)
-            .thread_name("chatctrl-rt")
+            .thread_name("lumenctrl-rt")
             .enable_all()
             .build()
             .expect("could not start the Tokio runtime")
@@ -39,21 +39,4 @@ where
 /// Spawns a future on the GTK main loop (for code that touches widgets).
 pub fn spawn_local<F: Future<Output = ()> + 'static>(fut: F) {
     gtk::glib::MainContext::default().spawn_local(fut);
-}
-
-/// Aborts the Tokio task it owns when dropped.
-pub struct TaskGuard(Option<tokio::task::JoinHandle<()>>);
-
-impl TaskGuard {
-    pub fn from_handle(h: tokio::task::JoinHandle<()>) -> Self {
-        Self(Some(h))
-    }
-}
-
-impl Drop for TaskGuard {
-    fn drop(&mut self) {
-        if let Some(h) = self.0.take() {
-            h.abort();
-        }
-    }
 }

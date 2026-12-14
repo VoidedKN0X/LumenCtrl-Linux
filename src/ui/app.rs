@@ -152,11 +152,11 @@ struct Inner {
     /// Bumped when thumbnails were re-rendered (paste settings), so the grid reloads them.
     thumb_version: Cell<u64>,
     /// Called after the library changed (imports, deletes, edits saved): the library page reloads.
-    on_refresh: RefCell<Vec<Box<dyn Fn()>>>,
+    on_refresh: RefCell<Vec<Rc<dyn Fn()>>>,
     /// Called when the library's view changed (search, filter, album, sort, selection).
-    on_view: RefCell<Vec<Box<dyn Fn()>>>,
+    on_view: RefCell<Vec<Rc<dyn Fn()>>>,
     /// Busy text shown over the library ("Exporting…"), or None.
-    on_busy: RefCell<Vec<Box<dyn Fn(Option<&str>)>>>,
+    on_busy: RefCell<Vec<Rc<dyn Fn(Option<&str>)>>>,
     busy_box: gtk::Box,
     busy_label: gtk::Label,
 }
@@ -220,11 +220,6 @@ impl App {
         app
     }
 
-    /// The app of the open window (the library page makes it).
-    pub fn current() -> Option<App> {
-        CURRENT.with(|c| c.borrow().clone())
-    }
-
     pub fn window(&self) -> Window {
         self.0.win.clone()
     }
@@ -244,12 +239,6 @@ impl App {
         // Settings saves all of its fields on any update: this stores whatever `f` changed.
         let e = s.export.clone();
         s.update_export(e);
-    }
-
-    /// Re-reads the settings and presets from disk (after "Forgot PIN?" or a library import).
-    pub fn reload(&self) {
-        self.0.settings.replace(Settings::load());
-        self.0.user_presets.replace(crate::data::user_presets::UserPresets::default().load());
     }
 
     pub fn toast(&self, text: &str) {
@@ -274,7 +263,8 @@ impl App {
                     l.albums = albums;
                     l.loaded = true;
                 }
-                for f in me.0.on_refresh.borrow().iter() {
+                let fs: Vec<_> = me.0.on_refresh.borrow().clone();
+                for f in fs {
                     f();
                 }
             },
@@ -282,15 +272,16 @@ impl App {
     }
 
     pub fn on_refresh(&self, f: impl Fn() + 'static) {
-        self.0.on_refresh.borrow_mut().push(Box::new(f));
+        self.0.on_refresh.borrow_mut().push(Rc::new(f));
     }
 
     pub fn on_view(&self, f: impl Fn() + 'static) {
-        self.0.on_view.borrow_mut().push(Box::new(f));
+        self.0.on_view.borrow_mut().push(Rc::new(f));
     }
 
     fn view_changed(&self) {
-        for f in self.0.on_view.borrow().iter() {
+        let fs: Vec<_> = self.0.on_view.borrow().clone();
+        for f in fs {
             f();
         }
     }
@@ -300,17 +291,14 @@ impl App {
         if let Some(t) = text {
             self.0.busy_label.set_label(&t.to_uppercase());
         }
-        for f in self.0.on_busy.borrow().iter() {
+        let fs: Vec<_> = self.0.on_busy.borrow().clone();
+        for f in fs {
             f(text);
         }
     }
 
     pub fn is_busy(&self) -> bool {
         self.0.busy_box.is_visible()
-    }
-
-    pub fn on_busy(&self, f: impl Fn(Option<&str>) + 'static) {
-        self.0.on_busy.borrow_mut().push(Box::new(f));
     }
 
     /// A channel whose messages become the busy text (for workers).

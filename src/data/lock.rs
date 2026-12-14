@@ -20,12 +20,9 @@ use serde::{Deserialize, Serialize};
 
 pub const PIN_MIN: usize = 6;
 pub const PIN_MAX: usize = 12;
-const SEALED: &str = "vault1:";
 const ROUNDS: u32 = 600_000;
 const MAX_TRIES: u32 = 5;
 const PIN_EVERY_S: i64 = 72 * 3600;
-/// "Confirm changes": one confirmation covers the next minute.
-const CONFIRM_GRACE_S: i64 = 60;
 
 static KEY: Mutex<Option<[u8; 32]>> = Mutex::new(None);
 /// The lock screen is showing (or should): requests wait, nothing is sent.
@@ -51,21 +48,31 @@ fn attrs(kind: &str) -> HashMap<&'static str, String> {
     HashMap::from([("application", crate::app_id().to_string()), ("kind", kind.to_string())])
 }
 
+/// The keyring, unlocked; None when it can't be opened within 15 s, so nothing waits on it for ever.
+async fn keyring() -> Option<oo7::Keyring> {
+    tokio::time::timeout(std::time::Duration::from_secs(15), async {
+        let kr = oo7::Keyring::new().await.ok()?;
+        kr.unlock().await.ok();
+        Some(kr)
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
 async fn kr_get(kind: &str) -> Option<Vec<u8>> {
-    let kr = oo7::Keyring::new().await.ok()?;
-    kr.unlock().await.ok();
+    let kr = keyring().await?;
     let items = kr.search_items(&attrs(kind)).await.ok()?;
     Some(items.first()?.secret().await.ok()?.to_vec())
 }
 
 async fn kr_put(kind: &str, label: &str, value: Vec<u8>) -> bool {
-    let Ok(kr) = oo7::Keyring::new().await else { return false };
-    kr.unlock().await.ok();
+    let Some(kr) = keyring().await else { return false };
     kr.create_item(label, &attrs(kind), value, true).await.is_ok()
 }
 
 async fn kr_delete(kind: &str) {
-    if let Ok(kr) = oo7::Keyring::new().await {
+    if let Some(kr) = keyring().await {
         let _ = kr.delete(&attrs(kind)).await;
     }
 }
@@ -89,12 +96,6 @@ fn aes_open(key: &[u8; 32], data: &[u8]) -> Option<Vec<u8>> {
     c.decrypt(&nonce, &data[12..]).ok()
 }
 
-pub(crate) fn seal_bytes(key: &[u8; 32], plain: &[u8]) -> Vec<u8> {
-    aes_seal(key, plain)
-}
-pub(crate) fn open_bytes(key: &[u8; 32], data: &[u8]) -> Option<Vec<u8>> {
-    aes_open(key, data)
-}
 
 fn kek(pin: &str, salt: &[u8]) -> [u8; 32] {
     let mut out = [0u8; 32];
@@ -181,21 +182,6 @@ pub fn is_locked() -> bool {
     LOCKED.load(Ordering::SeqCst)
 }
 
-pub fn is_sealed(v: &str) -> bool {
-    v.starts_with(SEALED)
-}
-
-pub fn seal(plain: &str) -> Option<String> {
-    let k = (*KEY.lock().unwrap())?;
-    Some(format!("{SEALED}{}", b64().encode(aes_seal(&k, plain.as_bytes()))))
-}
-
-pub fn open(sealed: &str) -> Option<String> {
-    let k = (*KEY.lock().unwrap())?;
-    let raw = b64().decode(sealed.strip_prefix(SEALED)?).ok()?;
-    String::from_utf8(aes_open(&k, &raw)?).ok()
-}
-
 /// Too obvious PINs (all the same digit, or a run like 123456) are refused.
 pub fn too_easy(pin: &str) -> bool {
     let distinct: std::collections::HashSet<char> = pin.chars().collect();
@@ -268,7 +254,7 @@ pub async fn unlock_with_pin(pin: String) -> PinResult {
     let fails = st.failed;
     save_state(&st);
     let t0 = std::time::Instant::now();
-    let dbg = std::env::var_os("ADCTRL_DEBUG").is_some();
+    let dbg = crate::hook!("LUMENCTRL_DEBUG").ok().is_some();
     let Some(file) = kr_get("vault").await.and_then(|b| serde_json::from_slice::<VaultFile>(&b).ok()) else { return PinResult::Wrong };
     if dbg {
         eprintln!("vault read in {:?}", t0.elapsed());
@@ -429,13 +415,6 @@ pub fn needs_unlock() -> bool {
         return false;
     }
     away >= timeout
-}
-
-/// Requests wait here while LumenCtrl is locked.
-pub async fn wait_unlocked() {
-    while is_locked() {
-        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
-    }
 }
 
 /// Fingerprint check through fprintd (net.reactivated.Fprint), when the phone has it.

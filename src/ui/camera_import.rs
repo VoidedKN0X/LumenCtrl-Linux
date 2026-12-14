@@ -353,7 +353,8 @@ fn render(s: &Rc<Screen>) {
 
     if s.connected.borrow().is_none() || s.status.borrow().is_some() {
         // Device list (DeviceList).
-        if let Some(st) = s.status.borrow().clone() {
+        let st_now = s.status.borrow().clone();
+        if let Some(st) = st_now {
             let row = hbox(10);
             if s.busy_status.get() {
                 let sp = adw::Spinner::new();

@@ -213,9 +213,6 @@ impl Param {
     pub fn by_key(k: &str) -> Option<Param> {
         Param::ALL.iter().copied().find(|p| p.key() == k)
     }
-    pub fn index(self) -> usize {
-        self as usize
-    }
     /// vec4 slots the shader needs for all params.
     pub fn packed_vec4() -> usize {
         Param::ALL.len().div_ceil(4)

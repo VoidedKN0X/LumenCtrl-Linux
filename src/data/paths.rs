@@ -16,7 +16,7 @@ fn ensure(p: PathBuf) -> PathBuf {
 
 /// Private app storage (the library, LUTs, presets).
 pub fn files_dir() -> PathBuf {
-    if let Ok(d) = std::env::var("LUMENCTRL_DATA") {
+    if let Ok(d) = crate::hook!("LUMENCTRL_DATA") {
         return ensure(PathBuf::from(d));
     }
     ensure(gtk::glib::user_data_dir().join("lumenctrl"))
@@ -44,7 +44,7 @@ pub fn config_dir() -> PathBuf {
 /// /usr/share/lumenctrl/models, or the source tree when run from it.
 pub fn model_file(name: &str) -> Option<PathBuf> {
     let mut dirs: Vec<PathBuf> = vec![];
-    if let Ok(d) = std::env::var("LUMENCTRL_MODELS") {
+    if let Ok(d) = crate::hook!("LUMENCTRL_MODELS") {
         dirs.push(PathBuf::from(d));
     }
     if let Ok(exe) = std::env::current_exe() {

@@ -38,10 +38,9 @@ pub const BYTE: u16 = 1;
 pub const ASCII: u16 = 2;
 pub const SHORT: u16 = 3;
 pub const LONG: u16 = 4;
+#[cfg(test)]
 pub const RATIONAL: u16 = 5;
 pub const UNDEFINED: u16 = 7;
-pub const SLONG: u16 = 9;
-pub const SRATIONAL: u16 = 10;
 
 fn type_size(t: u16) -> Option<usize> {
     Some(match t {
@@ -269,6 +268,7 @@ impl Exif {
         }
     }
 
+    #[cfg(test)]
     /// UserComment as text (the 8-byte character code removed).
     pub fn user_comment(&self) -> Option<String> {
         let e = self.get(Ifd::Exif, TAG_USER_COMMENT)?;
@@ -680,16 +680,9 @@ pub enum MetadataMode {
     None,
 }
 
+#[cfg(test)]
 impl MetadataMode {
     pub const ALL: [MetadataMode; 3] = [MetadataMode::NoLocation, MetadataMode::All, MetadataMode::None];
-
-    pub fn label(self) -> &'static str {
-        crate::i18n::t(match self {
-            MetadataMode::NoLocation => "Keep, remove location",
-            MetadataMode::All => "Keep all",
-            MetadataMode::None => "Strip all",
-        })
-    }
 }
 
 /// The edit record text: "lumen-edit:" + the one-line edit JSON. Characters outside ASCII are written as
@@ -770,18 +763,18 @@ pub fn try_apply_metadata(original: &Path, file: &Path, mode: MetadataMode, para
     crate::data::paths::write_atomic(file, &out).map_err(|e| e.to_string())
 }
 
+// ---------------------------------------------------------------------------------------------
+#[cfg(test)]
 /// The "lumen-edit:" JSON embedded in an exported file, if any.
 pub fn read_edit_record(path: &Path) -> Option<String> {
     let c = read(path)?.user_comment()?;
     c.strip_prefix(EDIT_RECORD_PREFIX).map(String::from)
 }
-
+#[cfg(test)]
 /// The edit embedded in an exported file, parsed.
 pub fn read_edit_params(path: &Path) -> Option<EditParams> {
     EditParams::from_json(&read_edit_record(path)?)
 }
-
-// ---------------------------------------------------------------------------------------------
 // Photo facts for the library (Catalog.readMeta)
 
 /// What the library shows about a photo. The formatted fields match Android's Catalog.readMeta.

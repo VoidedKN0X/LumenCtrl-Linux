@@ -140,10 +140,6 @@ impl Preview {
         &self.0.area
     }
 
-    pub fn error(&self) -> Option<String> {
-        self.0.error.borrow().clone()
-    }
-
     pub fn set_image(&self, img: Option<Rgba>) {
         self.0.src_size.set(img.as_ref().map(|i| (i.w, i.h)).unwrap_or((0, 0)));
         // No copy: the picture is kept (for a new GL context) once it has been uploaded.

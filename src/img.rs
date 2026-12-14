@@ -186,12 +186,9 @@ impl Gray {
         Self { w, h, px: vec![0; w as usize * h as usize] }
     }
     #[inline]
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn get(&self, x: u32, y: u32) -> u8 {
         self.px[y as usize * self.w as usize + x as usize]
-    }
-    #[inline]
-    pub fn put(&mut self, x: u32, y: u32, v: u8) {
-        self.px[y as usize * self.w as usize + x as usize] = v;
     }
     pub fn to_rgba(&self) -> Rgba {
         let mut px = Vec::with_capacity(self.px.len() * 4);

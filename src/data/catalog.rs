@@ -284,6 +284,7 @@ impl Catalog {
     pub fn thumb_path(&self, id: &str) -> PathBuf {
         self.dir.join(format!("{id}_thumb.jpg"))
     }
+    #[cfg(test)]
     /// The AI-denoised copy of a photo (edit/Denoiser.fileFor).
     pub fn denoise_path(&self, id: &str) -> PathBuf {
         self.dir.join(format!("{id}.denoise.jpg"))
@@ -291,10 +292,7 @@ impl Catalog {
     pub fn ai_mask_path(&self, id: &str, mask_id: &str) -> PathBuf {
         self.dir.join(format!("{id}.ai-{mask_id}.png"))
     }
-    /// An object-removal patch (edit/Removals).
-    pub fn removal_path(&self, id: &str, removal_id: &str) -> PathBuf {
-        self.dir.join(format!("{id}.rm-{removal_id}.png"))
-    }
+    #[cfg(test)]
     /// Music copied into the library for a video edit (model/VideoEdit.musicId).
     pub fn music_path(&self, id: &str, music_id: &str) -> PathBuf {
         self.dir.join(format!("{id}.music-{music_id}"))
@@ -467,6 +465,7 @@ impl Catalog {
         Ok(id)
     }
 
+    #[cfg(test)]
     /// A copy of a photo with its edit, versions, masks, patches and music, under a new id.
     pub fn duplicate(&self, photo: &Photo) -> Option<String> {
         let id = paths::uuid();
@@ -496,7 +495,6 @@ impl Catalog {
         }
         Some(id)
     }
-
     /// Every file of one photo in the library folder.
     pub fn files_of(&self, id: &str) -> Vec<PathBuf> {
         let mut out = vec![];
@@ -674,11 +672,6 @@ impl Catalog {
             }
         }
         self.meta_cache.lock().unwrap().remove(&photo.id);
-    }
-
-    /// Forgets the remembered photo facts (after the library was deleted).
-    pub fn forget_cached_meta(&self) {
-        self.meta_cache.lock().unwrap().clear();
     }
 
     // ---- Per-photo side files ----
