@@ -55,7 +55,7 @@ Everything LumenCtrl for Android does, on a Linux phone:
 - **Settings export and import:** privacy switches, accent and export defaults in a small file; importing shows every change first, never touches the app lock and can only make privacy stricter
 - **App lock** with an app PIN and optional fingerprint (fprintd), and a "Lock again" timer, the same as every Ctrl app
 - **In your language:** English, Dutch, French and German, following the phone's language
-- **Ctrl Tonal look** (LumenCtrl 0.12 for Android): every screen built from deep tones of one colour family (soft light ones in light mode), from the phone's accent colour with **Colour from wallpaper** (on by default) or from the chosen accent; 28px cards without outlines, fully rounded controls filled with a soft tone, see-through floating pill bars whose active tool is a soft accent pill, the "LUMEN/CTRL" wordmark, system fonts only. System, Light, Dark or Black, four accent colours, phone portrait first, works with a mouse too
+- **Ctrl Tonal look** (LumenCtrl 0.12 for Android): every screen built from deep tones of one colour family (soft light ones in light mode), from the phone's accent colour with **Colour from wallpaper** (on by default) or from the chosen accent; 28px cards without outlines, fully rounded controls filled with a soft tone, see-through floating pill bars (blurring the photos under them in the library and camera import) whose active tool is a soft accent pill, the "LUMEN/CTRL" wordmark, system fonts only. System, Light, Dark or Black, four accent colours, phone portrait first, works with a mouse too
 
 ## Bundled AI models
 
@@ -81,7 +81,7 @@ LUMENCTRL_DATA=/tmp/lumen-test cargo run         # run on this computer, with a 
 cargo test                                       # the unit tests
 ```
 
-`LUMENCTRL_TEST=1` runs a separate test instance (its own app ID and keyring items; point `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_CACHE_HOME` at a temporary folder too). For checking a screen directly: `LUMENCTRL_PAGE=settings|camera|slideshow|collage|export|reel`.
+`LUMENCTRL_TEST=1` runs a separate test instance (its own app ID and keyring items; point `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_CACHE_HOME` at a temporary folder too). For checking a screen directly: `LUMENCTRL_PAGE=settings|camera|slideshow|collage|export|reel`. `LUMENCTRL_TEST_FRAMES=12` (test instances) scrolls the library for 4 s after 12 s and prints the frame times (`CTRL_BLUR=0` turns the bars' blur off, `CTRL_BLUR_RADIUS=20` sets its radius).
 
 ## Licence
 
@@ -101,6 +101,5 @@ is confirmed in the app. **Per-app language** is an Android setting; LumenCtrl f
 language. **Seeing HDR on an HDR screen**: GTK on Phosh has no HDR output and the phone's panel is shown as
 SDR, so the editor offers the HDR visualisation instead; Ultra HDR export is unchanged. **Shake to
 preview a random look** uses the accelerometer through the kernel's IIO interface when it is readable,
-otherwise three quick orientation changes from iio-sensor-proxy. **The blurred floating bars**: GTK has no background blur, so the
-bars are see-through in their tone without blurring the photos under them. **Themed (monochrome) app
+otherwise three quick orientation changes from iio-sensor-proxy. **Themed (monochrome) app
 icons** don't exist on Phosh: the icon is the Android one on its dark tile.

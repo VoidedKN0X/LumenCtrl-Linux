@@ -78,7 +78,12 @@ pub fn open(app: &App) {
     note.set_wrap(false);
     bar.append(&note);
     let overlay = gtk::Overlay::builder().child(&root).build();
-    overlay.add_overlay(&bar);
+    // The bar floats over the camera's photos with them blurred behind it (blurbar.rs).
+    // What the bar blurs gets the page colour, so nothing sharp shows through the blur.
+    root.add_css_class("ctrl-blur-source");
+    let blur = crate::ui::blurbar::BlurBar::new(&bar, &root, 999.0, false);
+    blur.set_valign(gtk::Align::End);
+    overlay.add_overlay(&blur);
 
     let s = Rc::new(Screen {
         app: app.clone(),

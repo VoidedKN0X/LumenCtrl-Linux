@@ -92,6 +92,10 @@ gridview.lumen-grid > child { padding: 4px; background: transparent; }
 .lumen-badge-text { font-size: 11px; font-weight: 500; }
 .lumen-check { margin: 6px; padding: 2px; border-radius: 12px; background: var(--accent-bg-color); color: var(--accent-fg-color); }
 .lumen-ring { border: 3px solid var(--accent-bg-color); border-radius: 14px; }
+/* No blur (cairo, slow frames): the solid bar tone (blurbar.rs). */
+.lumen-bar.solid { background: var(--ctrl-highest); }
+/* What a floating bar blurs gets the page colour, as Haze's backgroundColor does (blurbar.rs). */
+.ctrl-blur-source { background-color: var(--window-bg-color); }
 .lumen-bar { min-height: 60px; padding: 0 8px; margin: 0 20px 20px 20px; }
 /* CtrlButton (Accent): 44 tall, 16 at the sides. */
 .lumen-bar-main { min-height: 44px; padding: 0 16px; }

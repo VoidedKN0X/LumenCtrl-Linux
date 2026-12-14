@@ -223,6 +223,7 @@ fn css(dark: bool, black: bool) -> String {
   --ctrl-strong: {strong};
   --ctrl-on-strong: {on_strong};
   --ctrl-bar: {bar};
+  --ctrl-highest: {highest};
   --ctrl-bar-edge: {edge};
   --ctrl-ok: {ink};
   --ctrl-warn: {warn};
@@ -250,7 +251,9 @@ fn css(dark: bool, black: bool) -> String {
         strong = p.primary.hex(),
         on_strong = p.on_primary.hex(),
         // The floating bars: the mint's highest tone, 42% see-through (islandBar).
+        // The floating bars over a blur of what's under them (blurbar.rs); solid without the blur.
         bar = p.highest.rgba(0.42),
+        highest = p.highest.hex(),
     )
 }
 

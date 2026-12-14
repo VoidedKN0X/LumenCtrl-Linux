@@ -648,8 +648,22 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     main.append(&sel_header);
     main.append(&stack);
     let overlay = gtk::Overlay::builder().child(&main).css_classes(["lumen-page"]).build();
-    overlay.add_overlay(&bar);
-    overlay.add_overlay(&sel_bar);
+    // The bars float over the photos with the photos blurred behind them (blurbar.rs).
+    // What the bars blur gets the page colour, so nothing sharp shows through the blur.
+    main.add_css_class("ctrl-blur-source");
+    for b in [&bar, &sel_bar] {
+        let blur = crate::ui::blurbar::BlurBar::new(b, &main, 999.0, false);
+        blur.set_valign(gtk::Align::End);
+        b.bind_property("visible", &blur, "visible").sync_create().build();
+        overlay.add_overlay(&blur);
+    }
+    // LUMENCTRL_TEST_FRAMES=12 (test instances): after 12 s, scrolls the library for 4 s and prints
+    // the frame times (with or without blur: CTRL_BLUR=0).
+    if crate::app_id().ends_with(".Test") {
+        if let Some(secs) = std::env::var("LUMENCTRL_TEST_FRAMES").ok().and_then(|v| v.parse().ok()) {
+            crate::ui::frametest::schedule(&main, secs);
+        }
+    }
     let page = adw::NavigationPage::builder().title("LumenCtrl").tag("library").child(&overlay).build();
 
     // Escape (or Back) leaves the selection.
