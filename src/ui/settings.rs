@@ -26,21 +26,17 @@ fn pulse_file() -> PathBuf {
     crate::data::paths::config_dir().join("system-accent")
 }
 
-/// "Colour from wallpaper" is on.
+/// "Colour from wallpaper" is on: on by default since Ctrl Island (0.9.0); a "0" in the file turns it off.
 pub fn system_accent() -> bool {
-    pulse_file().exists()
+    std::fs::read(pulse_file()).map(|b| b.trim_ascii() != b"0").unwrap_or(true)
 }
 
 fn set_system_accent(on: bool) {
-    if on {
-        let _ = std::fs::write(pulse_file(), b"1");
-    } else {
-        let _ = std::fs::remove_file(pulse_file());
-    }
-    crate::theme::set_options(on, false);
+    let _ = std::fs::write(pulse_file(), if on { b"1" } else { b"0" });
+    crate::theme::set_wallpaper(on);
 }
 
-/// The Android section: a mono label above a 22 px card of rows.
+/// The Android section: a mono label above a 28 px card of rows.
 fn section(title: &str) -> (gtk::Box, gtk::ListBox) {
     let b = vbox(8);
     let l = mono(title);

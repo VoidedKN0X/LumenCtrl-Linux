@@ -414,14 +414,16 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     let header_box = vbox(16);
     header_box.add_css_class("lumen-header");
     let top = hbox(8);
-    let wordmark = gtk::Label::builder().use_markup(true).label("LUMEN<span foreground=\"#34D399\">/</span>CTRL").css_classes(["lumen-wordmark"]).xalign(0.0).hexpand(true).build();
-    // The slash follows the accent colour.
-    let (wm, a) = (wordmark.clone(), app.clone());
-    let paint_wordmark = move || {
-        let accent = crate::theme::ACCENTS[a.settings().accent.min(crate::theme::ACCENTS.len() - 1)].1;
-        wm.set_markup(&format!("LUMEN<span foreground=\"{accent}\">/</span>CTRL"));
-    };
-    paint_wordmark();
+    // Wordmark: "LUMEN/CTRL", the slash in the accent text colour (it follows the theme by itself).
+    let wordmark = hbox(0);
+    wordmark.set_hexpand(true);
+    for (part, accent) in [("LUMEN", false), ("/", true), ("CTRL", false)] {
+        let l = gtk::Label::builder().label(part).css_classes(["lumen-wordmark"]).build();
+        if accent {
+            l.add_css_class("ed-accent-text");
+        }
+        wordmark.append(&l);
+    }
     top.append(&wordmark);
     top.append(&gtk::Box::builder().css_classes(["lumen-dot"]).valign(gtk::Align::Center).build());
     let off = mono(t("Offline"));
@@ -667,10 +669,8 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     // State → widgets.
     {
         let l = Rc::downgrade(&lib);
-        let pw = paint_wordmark.clone();
         app.on_refresh(move || {
             if let Some(lib) = l.upgrade() {
-                pw();
                 update(&lib, true);
             }
         });

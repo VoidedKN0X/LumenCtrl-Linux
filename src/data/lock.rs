@@ -48,7 +48,7 @@ fn boot_id() -> String {
 }
 
 fn attrs(kind: &str) -> HashMap<&'static str, String> {
-    HashMap::from([("application", "com.vknxworks.LumenCtrl".to_string()), ("kind", kind.to_string())])
+    HashMap::from([("application", crate::app_id().to_string()), ("kind", kind.to_string())])
 }
 
 async fn kr_get(kind: &str) -> Option<Vec<u8>> {

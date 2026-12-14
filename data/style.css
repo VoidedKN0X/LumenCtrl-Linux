@@ -1,67 +1,87 @@
-/* Ctrl series look (VKNXWorks), from the Android apps' Theme.kt. Colours come from theme-light.css / theme-dark.css. */
-/* Shapes: cards 22, hero 30, controls 14-16. */
-.card, list.boxed-list, .boxed-list { border-radius: 22px; }
-button:not(.circular):not(.flat):not(.pill):not(.chip) { border-radius: 14px; }
-entry, .entry { border-radius: 14px; }
+/* Ctrl Tonal (VKNXWorks), from the Android app's CtrlTheme.kt, Tonal.kt, Island.kt and CtrlComponents.kt
+   (0.12: blurred pill bars, rounded filled controls, no outlines). The colours are CSS variables written
+   by src/theme.rs from the tones of one colour. */
+/* Shapes: no sharp edges. Cards 28, buttons and nav items pills, menus and snackbars 22, fields 16. */
+.card, list.boxed-list, .boxed-list { border-radius: 28px; background: var(--card-bg-color); border: none; box-shadow: none; }
+list.boxed-list > row { border-color: var(--ctrl-divider); }
+button { border-radius: 999px; }
+/* CtrlButton / CtrlIconButton (Bordered): filled with the soft tile tone instead of an outline. */
+button:not(.flat):not(.suggested-action):not(.destructive-action):not(.chip):not(.ctrl-tab):not(.ed-tool):not(.vid-tab):not(.ed-swatch):not(.lumen-thumb-btn) { background-color: var(--ctrl-tile); box-shadow: none; border: none; }
+button.suggested-action { background: var(--accent-bg-color); color: var(--accent-fg-color); }
+entry, .entry { border-radius: 16px; background: var(--ctrl-tile); border: none; box-shadow: none; outline: none; }
 .dim-label, .caption-muted { color: var(--ctrl-muted); opacity: 1; }
-/* The floating tab bar: flat glass (92%) with a hairline border, no blur or shadow. */
+/* Switches (CtrlToggle): 52 by 32, fully round, the accent when on. */
+switch { min-width: 44px; min-height: 24px; padding: 4px; border-radius: 999px; border: none; box-shadow: none; background: var(--ctrl-track); }
+switch:checked { background: var(--accent-bg-color); }
+switch > slider { min-width: 24px; min-height: 24px; margin: 0; border-radius: 999px; border: none; box-shadow: none; background: var(--ctrl-dim); }
+switch:checked > slider { background: var(--accent-fg-color); }
+switch:disabled { opacity: 0.45; }
+/* Menus (CtrlMenu) and snackbars (CtrlSnackbar): the nav tone, 22, no outline. */
+popover > contents { border-radius: 22px; box-shadow: none; border: none; background: var(--ctrl-nav); }
+toast { border-radius: 22px; background: var(--ctrl-nav); color: var(--window-fg-color); box-shadow: none; }
+dialog.alert > .dialog-contents, dialog.alert floating-sheet, dialog.alert > sheet { border-radius: 28px; }
+/* The floating bars (CtrlNavPill, library and camera import bars): a pill 60 tall, 20 above the bottom,
+   in the mint's highest tone 42% see-through with a thin edge and a soft shadow. */
 .ctrl-tabbar {
-  margin: 0 20px 14px 20px;
+  margin: 0 20px 20px 20px;
+  padding: 0 6px;
+  min-height: 60px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--card-bg-color) 92%, transparent);
-  border: 1px solid var(--ctrl-border);
-  box-shadow: none;
+  background: var(--ctrl-bar);
+  border: 1px solid var(--ctrl-bar-edge);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
 }
-.ctrl-tabbar viewswitcher button { border-radius: 999px; }
-.ctrl-tabbar viewswitcher button:checked { background: var(--accent-bg-color); color: var(--accent-fg-color); }
 
 /* LumenCtrl */
-.ctrl-card { background: var(--card-bg-color); border-radius: 22px; padding: 18px; }
-.chip { border-radius: 999px; padding: 4px 12px; min-height: 0; }
-.chip:checked { background: var(--accent-bg-color); color: var(--accent-fg-color); }
+.ctrl-card { background: var(--card-bg-color); border-radius: 28px; padding: 18px; }
+/* CtrlChip: 36 tall, fully round, the tile tone; selected in the soft accent of the active tool. */
+.chip { border-radius: 999px; padding: 4px 12px; min-height: 0; background: var(--ctrl-tile); color: var(--window-fg-color); border: none; box-shadow: none; }
+.chip:checked { background: var(--ctrl-tab-fill); color: var(--ctrl-tab-ink); }
 .section-label { font-weight: 700; font-size: 0.8em; letter-spacing: 1px; color: var(--ctrl-muted); margin: 12px 0 4px 16px; }
-.mono, .data { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; }
+.mono, .data { font-family: monospace; }
 .data { font-size: 0.85em; color: var(--ctrl-muted); }
 .brand { font-weight: 700; font-size: 0.75em; letter-spacing: 2px; color: var(--ctrl-muted); }
 .lock-badge { border-radius: 24px; background: var(--accent-bg-color); color: var(--accent-fg-color); min-width: 72px; min-height: 72px; }
 .pin-dots { font-size: 28px; letter-spacing: 8px; }
 .pin-key { min-width: 72px; min-height: 56px; font-size: 22px; border-radius: 999px; }
 .footer-badges { font-weight: 700; font-size: 0.75em; letter-spacing: 1.5px; color: var(--ctrl-muted); }
-.banner-error { background: var(--ctrl-error-container); color: var(--ctrl-on-error-container); border-radius: 22px; padding: 14px 12px 6px 16px; }
+.banner-error { background: var(--ctrl-error-container); color: var(--ctrl-on-error-container); border-radius: 28px; padding: 14px 12px 6px 16px; }
 
 /* Video editor (ui/video_editor) */
 .vid-accent { color: var(--accent-bg-color); }
-.vid-mono { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 0.75em; font-weight: 600; letter-spacing: 1px; color: var(--ctrl-muted); }
-.vid-value { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 0.85em; color: var(--ctrl-muted); }
+.vid-mono { font-family: monospace; font-size: 0.75em; font-weight: 600; letter-spacing: 1px; color: var(--ctrl-muted); }
+.vid-value { font-family: monospace; font-size: 0.85em; color: var(--ctrl-muted); }
 .vid-value-changed { color: var(--accent-color); }
 .vid-slider-label { font-size: 15px; }
 .vid-play { min-width: 56px; min-height: 56px; border-radius: 16px; padding: 0; }
-.vid-hint { background: var(--accent-bg-color); color: var(--accent-fg-color); border-radius: 10px; padding: 6px 12px; font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 0.75em; letter-spacing: 1px; }
-.vid-timeline { border-radius: 10px; background: var(--card-bg-color); }
-.vid-curve { border-radius: 22px; background: var(--card-bg-color); }
-.vid-chip { min-height: 36px; padding: 0 12px; }
-.vid-chip.vid-chip-on, button.vid-chip-on { background: var(--accent-bg-color); color: var(--accent-fg-color); }
-.vid-navpill { padding: 6px; min-height: 48px; }
-.vid-tab { border-radius: 999px; min-height: 48px; background: none; color: var(--ctrl-muted); }
-.vid-tab.vid-tab-on { background: var(--accent-bg-color); color: var(--accent-fg-color); padding: 0 18px; }
-.vid-busy { background: var(--card-bg-color); border-radius: 22px; padding: 18px; min-width: 240px; }
+.vid-hint { background: var(--accent-bg-color); color: var(--accent-fg-color); border-radius: 999px; padding: 6px 12px; font-family: monospace; font-size: 0.75em; letter-spacing: 1px; }
+.vid-timeline { border-radius: 12px; background: var(--card-bg-color); }
+.vid-curve { border-radius: 28px; background: var(--card-bg-color); }
+.vid-chip { min-height: 36px; padding: 0 12px; border-radius: 999px; background: var(--ctrl-tile); color: var(--window-fg-color); }
+.vid-chip.vid-chip-on, button.vid-chip-on { background: var(--ctrl-tab-fill); color: var(--ctrl-tab-ink); }
+.vid-navpill { padding: 0 6px; min-height: 60px; }
+.vid-tab { border-radius: 999px; min-height: 48px; margin: 6px 0; background: none; color: var(--ctrl-muted); box-shadow: none; transition: background 200ms, color 200ms; }
+.vid-tab.vid-tab-on { background: var(--ctrl-tab-fill); color: var(--ctrl-tab-ink); padding: 0 18px; }
+.vid-busy { background: var(--card-bg-color); border-radius: 28px; padding: 18px; min-width: 240px; }
 .vid-row { min-height: 52px; }
 /* ---- Library, settings, export sheet, slideshow, collage, camera import (ui-lib) ---- */
 .lumen-header { padding: 16px 20px 10px 20px; }
 .lumen-pad { padding: 8px 20px 24px 20px; }
-.lumen-wordmark { font-weight: 700; font-size: 20px; letter-spacing: 1px; }
+/* Wordmark: "LUMEN/CTRL", 13, semibold, the slash in the accent. */
+.lumen-wordmark { font-weight: 600; font-size: 13px; letter-spacing: 0; }
 .lumen-display { font-weight: 700; font-size: 44px; letter-spacing: -1.5px; }
 .lumen-title { font-weight: 600; font-size: 18px; }
 .lumen-value { font-weight: 500; font-size: 12px; }
-.mono-label { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.5px; color: var(--ctrl-muted); }
+.mono-label { font-family: monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.5px; color: var(--ctrl-muted); }
 .mono-label.lumen-strong { color: var(--window-fg-color); }
 .lumen-dot { min-width: 8px; min-height: 8px; border-radius: 2px; background: var(--accent-bg-color); }
-.lumen-search { min-height: 44px; border-radius: 14px; }
+/* CtrlTextField: 48 tall, 16 corners, the tile tone, no outline. */
+.lumen-search { min-height: 48px; border-radius: 16px; background: var(--ctrl-tile); }
 .lumen-icon-btn { min-width: 44px; min-height: 44px; padding: 0; }
-.lumen-tile-btn { min-width: 44px; min-height: 44px; border-radius: 14px; background: var(--ctrl-raised); }
-.lumen-tile-btn > button { min-width: 44px; min-height: 44px; border-radius: 14px; }
-button.chip, menubutton.chip > button { border-radius: 999px; padding: 6px 14px; min-height: 0; background: var(--ctrl-raised); }
-button.chip.lumen-chip-on, menubutton.chip.lumen-chip-on > button { background: var(--accent-bg-color); color: var(--accent-fg-color); }
+.lumen-tile-btn { min-width: 44px; min-height: 44px; border-radius: 999px; background: var(--ctrl-tile); }
+.lumen-tile-btn > button { min-width: 44px; min-height: 44px; border-radius: 999px; }
+button.chip, menubutton.chip > button { border-radius: 999px; padding: 6px 14px; min-height: 24px; background: var(--ctrl-tile); color: var(--window-fg-color); }
+button.chip.lumen-chip-on, menubutton.chip.lumen-chip-on > button { background: var(--ctrl-tab-fill); color: var(--ctrl-tab-ink); }
 .lumen-swatch { min-width: 12px; min-height: 12px; border-radius: 6px; }
 /* The grid: 20 px sides, 8 px between tiles, room for the floating bar. */
 gridview.lumen-grid { background: transparent; padding: 0 16px 104px 16px; }
@@ -73,8 +93,9 @@ gridview.lumen-grid > child { padding: 4px; background: transparent; }
 .lumen-check { margin: 6px; padding: 2px; border-radius: 12px; background: var(--accent-bg-color); color: var(--accent-fg-color); }
 .lumen-ring { border: 3px solid var(--accent-bg-color); border-radius: 14px; }
 .lumen-bar { min-height: 60px; padding: 0 8px; margin: 0 20px 20px 20px; }
-.lumen-bar-main { min-height: 48px; }
-.lumen-menu-item { min-height: 40px; padding: 0 14px; border-radius: 10px; }
+/* CtrlButton (Accent): 44 tall, 16 at the sides. */
+.lumen-bar-main { min-height: 44px; padding: 0 16px; }
+.lumen-menu-item { min-height: 40px; padding: 0 14px; border-radius: 16px; }
 .lumen-busy { background: color-mix(in srgb, var(--window-bg-color) 85%, transparent); }
 .lumen-sheet { padding: 4px 20px 24px 20px; }
 .lumen-slideshow { background: #000; }
@@ -83,16 +104,18 @@ gridview.lumen-grid > child { padding: 4px; background: transparent; }
 .lumen-selbar { padding: 0 4px; }
 .lumen-selbar .lumen-icon-btn, .lumen-selbar .lumen-icon-btn > button { min-width: 40px; }
 /* Photo editor (ui/editor) */
-.editor .ed-icon { min-width: 40px; min-height: 40px; border-radius: 14px; }
-.editor .ed-tools { padding: 6px; min-height: 48px; }
-.editor .ed-tool { border-radius: 999px; min-height: 48px; padding: 0 12px; background: none; color: var(--ctrl-muted); box-shadow: none; }
-.editor .ed-tool:checked { background: var(--accent-bg-color); color: var(--accent-fg-color); padding: 0 18px; }
+.editor .ed-icon { min-width: 40px; min-height: 40px; border-radius: 999px; }
+.editor .ed-tools { padding: 0 6px; min-height: 60px; }
+/* The tool bar (CtrlNavPill): the active tool a soft accent pill with its name, the others icons. */
+.editor .ed-tool { border-radius: 999px; min-height: 48px; margin: 6px 0; padding: 0 12px; background: none; color: var(--ctrl-muted); box-shadow: none; transition: background 200ms, color 200ms; }
+.editor .ed-tool:checked { background: var(--ctrl-tab-fill); color: var(--ctrl-tab-ink); padding: 0 18px; }
 .editor .ed-tool label { font-weight: 600; }
-.ed-chip { min-height: 36px; padding: 0 12px; font-size: 13px; font-weight: 600; background: color-mix(in srgb, currentColor 8%, transparent); box-shadow: none; }
-.ed-chip.on, .ed-button.on { background: var(--accent-bg-color); color: var(--accent-fg-color); }
-.ed-mono { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 11px; letter-spacing: 0.5px; color: var(--ctrl-muted); }
+.ed-chip { min-height: 36px; padding: 0 12px; font-size: 13px; font-weight: 600; border-radius: 999px; background: var(--ctrl-tile); color: var(--window-fg-color); box-shadow: none; }
+.ed-chip.on { background: var(--ctrl-tab-fill); color: var(--ctrl-tab-ink); }
+.ed-button.on { background: var(--accent-bg-color); color: var(--accent-fg-color); }
+.ed-mono { font-family: monospace; font-size: 11px; letter-spacing: 0.5px; color: var(--ctrl-muted); }
 .ed-accent-text { color: var(--accent-color); }
-.ed-value { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 13px; color: var(--ctrl-muted); }
+.ed-value { font-family: monospace; font-size: 13px; color: var(--ctrl-muted); }
 .ed-value.ed-accent-text { color: var(--accent-color); }
 .ed-slider-label { font-size: 15px; }
 .ed-scale { min-height: 36px; padding: 0; }
@@ -100,15 +123,15 @@ gridview.lumen-grid > child { padding: 4px; background: transparent; }
 .ed-scale slider { min-width: 22px; min-height: 22px; margin: -9px; }
 .ed-scale.hue trough { background-image: linear-gradient(to right, #FF4D4D, #FFD84D, #5CFF6A, #4DE1FF, #5C6BFF, #E14DFF, #FF4D4D); }
 .ed-scale.hue highlight { background: none; }
-.ed-card { background: var(--card-bg-color); border-radius: 22px; }
+.ed-card { background: var(--card-bg-color); border-radius: 28px; }
 .ed-version { padding: 6px 6px 6px 10px; }
 .ed-overlay { color: var(--accent-color); }
-.ed-hint { background: var(--accent-bg-color); color: var(--accent-fg-color); border-radius: 10px; padding: 6px 12px; font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 11px; margin-left: 8px; margin-right: 8px; }
+.ed-hint { background: var(--accent-bg-color); color: var(--accent-fg-color); border-radius: 999px; padding: 6px 12px; font-family: monospace; font-size: 11px; margin-left: 8px; margin-right: 8px; }
 .ed-histogram { background: color-mix(in srgb, var(--card-bg-color) 85%, transparent); border-radius: 12px; }
-.ed-compare { background: color-mix(in srgb, var(--ctrl-raised) 92%, transparent); border-radius: 14px; }
+.ed-compare { background: var(--ctrl-tile); border-radius: 999px; }
 .ed-busy { background: color-mix(in srgb, var(--card-bg-color) 92%, transparent); border-radius: 16px; padding: 10px 16px; }
-.ed-swatch { min-width: 34px; min-height: 34px; padding: 3px; border-radius: 999px; border: 1px solid var(--ctrl-border); background: none; box-shadow: none; }
+.ed-swatch { min-width: 34px; min-height: 34px; padding: 3px; border-radius: 999px; border: none; background: none; box-shadow: none; }
 .ed-swatch.on { border: 3px solid var(--accent-color); padding: 2px; }
 .ed-progress trough, .ed-progress progress { min-height: 4px; }
-.ed-info-value { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 13px; }
+.ed-info-value { font-family: monospace; font-size: 13px; }
 .egg-bubble { background: var(--ctrl-container); color: var(--ctrl-on-container); border-radius: 999px; padding: 12px 20px; font-weight: 600; font-size: 16px; }

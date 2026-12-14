@@ -21,23 +21,25 @@ use gtk::{gio, glib};
 
 pub const APP_ID: &str = "com.vknxworks.LumenCtrl";
 
+/// LUMENCTRL_TEST=1 runs a separate test instance: its own app ID and keyring items, so it never
+/// talks to a running LumenCtrl (point XDG_CONFIG_HOME, XDG_DATA_HOME and XDG_CACHE_HOME elsewhere too).
+pub fn app_id() -> &'static str {
+    if std::env::var("LUMENCTRL_TEST").as_deref() == Ok("1") { "com.vknxworks.LumenCtrl.Test" } else { APP_ID }
+}
+
 fn main() -> glib::ExitCode {
     let _ = rt::rt();
     let _ = video::init();
     gio::resources_register_include!("lumenctrl.gresource").expect("bundled resources");
     // HANDLES_OPEN: "Open with" and a gallery's "Edit" hand files over as arguments.
-    let app = adw::Application::builder().application_id(APP_ID).flags(gio::ApplicationFlags::HANDLES_OPEN).build();
+    let app = adw::Application::builder().application_id(app_id()).flags(gio::ApplicationFlags::HANDLES_OPEN).build();
     app.connect_startup(|app| {
         if let Some(display) = gtk::gdk::Display::default() {
             gtk::IconTheme::for_display(&display).add_resource_path("/com/vknxworks/LumenCtrl/icons");
         }
         let s = data::settings::Settings::load();
-        theme::init("/com/vknxworks/LumenCtrl", &s.theme);
-        theme::set_accent(s.accent as usize);
-        // "Colour from wallpaper": libadwaita's accent (Phosh's accent setting) instead of the Ctrl one.
-        if ui::settings::system_accent() {
-            theme::set_options(true, false);
-        }
+        // "Colour from wallpaper": the tones come from Phosh's accent colour instead of LumenCtrl's own.
+        theme::init("/com/vknxworks/LumenCtrl", &s.theme, s.accent as usize, ui::settings::system_accent());
         let quit = gio::SimpleAction::new("quit", None);
         let a = app.clone();
         quit.connect_activate(move |_, _| a.quit());
