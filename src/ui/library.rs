@@ -796,6 +796,41 @@ pub fn page(win: &Window) -> adw::NavigationPage {
             }
         });
     }
+    // LUMENCTRL_TEST_SOAK=<secs> (test builds): every few seconds the next screen or action, for long runs.
+    #[cfg(feature = "testhooks")]
+    {
+        use crate::ui::soak::Step;
+        let n = Rc::new(Cell::new(0usize));
+        let ids = |a: &App| a.photos().into_iter().map(|p| p.id).collect::<Vec<String>>();
+        let mut steps: Vec<Step> = vec![];
+        let a = app.clone();
+        steps.push(("select", Rc::new(move || a.select_all())));
+        let a = app.clone();
+        steps.push(("clear", Rc::new(move || a.clear_selection())));
+        let a = app.clone();
+        steps.push(("settings", Rc::new(move || crate::ui::settings::open(&a))));
+        let (a, n2) = (app.clone(), n.clone());
+        steps.push(("open", Rc::new(move || {
+            let p = a.photos();
+            if !p.is_empty() {
+                n2.set(n2.get() + 1);
+                a.open(&p[n2.get() % p.len()]);
+            }
+        })));
+        let a = app.clone();
+        steps.push(("slideshow", Rc::new(move || crate::ui::slideshow::open(&a, ids(&a)))));
+        let a = app.clone();
+        steps.push(("collage", Rc::new(move || crate::ui::collage::open(&a, ids(&a).into_iter().take(4).collect()))));
+        let a = app.clone();
+        steps.push(("export", Rc::new(move || crate::ui::export_sheet::show(&a, ids(&a).into_iter().take(1).collect()))));
+        let (a, n2) = (app.clone(), n.clone());
+        steps.push(("rate", Rc::new(move || a.rate(ids(&a).into_iter().take(2).collect(), (n2.get() % 6) as i32))));
+        let (a, n2) = (app.clone(), n.clone());
+        steps.push(("search", Rc::new(move || a.set_query(if n2.get() % 2 == 0 { "synth" } else { "" }))));
+        let a = app.clone();
+        steps.push(("search-clear", Rc::new(move || a.set_query(""))));
+        crate::ui::soak::start(app.window().widget(), "LUMENCTRL_TEST_SOAK", "LUMENCTRL_TEST_FONT", steps);
+    }
     page
 }
 
@@ -964,7 +999,7 @@ fn update(lib: &Rc<Lib>, data: bool) {
 /// CtrlChip: a pill toggle (not a radio group: the app state decides which one is on).
 pub fn chip(text: &str, on: bool, icon: Option<&str>, click: impl Fn() + 'static) -> gtk::Button {
     let b = match icon {
-        Some(i) => gtk::Button::builder().child(&adw::ButtonContent::builder().label(text).icon_name(i).build()).build(),
+        Some(i) => gtk::Button::builder().child(&adw::ButtonContent::builder().can_shrink(true).label(text).icon_name(i).build()).build(),
         None => gtk::Button::with_label(text),
     };
     b.add_css_class("chip");

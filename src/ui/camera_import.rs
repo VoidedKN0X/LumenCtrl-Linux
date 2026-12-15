@@ -282,7 +282,7 @@ fn update_selection(s: &Rc<Screen>) {
         check.set_visible(on);
     }
     let n = sel.len();
-    s.import_btn.set_child(Some(&adw::ButtonContent::builder().label(if n == 0 { t("Import").to_string() } else { f("Import {x}", &[("x", &n)]) }).icon_name("folder-download-symbolic").build()));
+    s.import_btn.set_child(Some(&adw::ButtonContent::builder().can_shrink(true).label(if n == 0 { t("Import").to_string() } else { f("Import {x}", &[("x", &n)]) }).icon_name("folder-download-symbolic").build()));
     if n == 0 {
         s.import_btn.remove_css_class("suggested-action");
     } else {

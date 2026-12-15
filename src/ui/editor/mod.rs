@@ -358,15 +358,19 @@ impl Editor {
         me.area.replace(Some(area));
 
         // Keep or Discard for the shake egg's preview look.
-        let bar = controls::hbox(8);
-        bar.set_margin_start(20);
-        bar.set_margin_end(20);
-        bar.set_margin_top(8);
+        // The text above its two buttons when they don't fit beside it (large text, long words).
+        let outer = gtk::FlowBox::builder().selection_mode(gtk::SelectionMode::None).max_children_per_line(2).column_spacing(8).row_spacing(4).build();
+        outer.set_margin_start(20);
+        outer.set_margin_end(20);
+        outer.set_margin_top(8);
         let l = gtk::Label::new(Some(t("Surprise look: only a preview")));
         l.set_hexpand(true);
         l.set_xalign(0.0);
         l.set_wrap(true);
-        bar.append(&l);
+        outer.append(&l);
+        let bar = controls::hbox(8);
+        bar.set_halign(gtk::Align::End);
+        outer.append(&bar);
         let w = self.downgrade();
         bar.append(&controls::button(t("Discard"), None, false, true, move || {
             if let Some(ed) = w.upgrade() {
@@ -379,7 +383,7 @@ impl Editor {
                 ed.keep_shake_look(t("Shaken, not stirred 🍸"));
             }
         }));
-        me.shake_bar.set_child(Some(&bar));
+        me.shake_bar.set_child(Some(&outer));
         me.shake_bar.set_reveal_child(false);
         root.append(&me.shake_bar);
 

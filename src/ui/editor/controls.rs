@@ -121,7 +121,7 @@ pub fn chip(text: &str, selected: bool, icon: Option<&str>, swatch: Option<u32>,
 /// CtrlButton: `accent` = the primary style, `ghost` = flat; otherwise bordered.
 pub fn button(text: &str, icon: Option<&str>, accent: bool, ghost: bool, on: impl Fn() + 'static) -> gtk::Button {
     let b = match icon {
-        Some(i) => gtk::Button::builder().child(&adw::ButtonContent::builder().label(text).icon_name(i).build()).build(),
+        Some(i) => gtk::Button::builder().child(&adw::ButtonContent::builder().can_shrink(true).label(text).icon_name(i).build()).build(),
         None => gtk::Button::with_label(text),
     };
     b.add_css_class("ed-button");

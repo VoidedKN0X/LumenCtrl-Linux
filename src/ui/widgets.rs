@@ -32,6 +32,7 @@ pub fn scrolled(child: &impl IsA<gtk::Widget>) -> gtk::ScrolledWindow {
 pub fn clear(b: &gtk::Box) {
     while let Some(c) = b.first_child() {
         b.remove(&c);
+        crate::ui::release::removed(&c);
     }
 }
 
@@ -106,7 +107,7 @@ pub fn choice_row<T: Clone + PartialEq + 'static>(title: &str, options: Vec<(T, 
 pub fn button(text: &str, icon_name: Option<&str>, on: impl Fn(&gtk::Button) + 'static) -> gtk::Button {
     let b = match icon_name {
         Some(i) => {
-            let c = adw::ButtonContent::builder().label(text).icon_name(i).can_shrink(true).build();
+            let c = adw::ButtonContent::builder().can_shrink(true).label(text).icon_name(i).can_shrink(true).build();
             gtk::Button::builder().child(&c).build()
         }
         None => gtk::Button::with_label(text),

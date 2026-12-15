@@ -58,6 +58,8 @@ fn main() -> glib::ExitCode {
     // HANDLES_OPEN: "Open with" and a gallery's "Edit" hand files over as arguments.
     let app = adw::Application::builder().application_id(app_id()).flags(gio::ApplicationFlags::HANDLES_OPEN).build();
     app.connect_startup(|app| {
+        #[cfg(feature = "testhooks")]
+        ui::soak::font("LUMENCTRL_TEST_FONT");
         if let Some(display) = gtk::gdk::Display::default() {
             gtk::IconTheme::for_display(&display).add_resource_path("/com/vknxworks/LumenCtrl/icons");
         }

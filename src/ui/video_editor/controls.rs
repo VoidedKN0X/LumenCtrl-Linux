@@ -139,7 +139,7 @@ pub fn hscroll(child: &impl IsA<gtk::Widget>) -> gtk::ScrolledWindow {
 /// CtrlButton: bordered, ghost (flat) or accent, with an optional icon.
 pub fn button(text: &str, icon: Option<&str>, style: &str, on: impl Fn() + 'static) -> gtk::Button {
     let b = match icon {
-        Some(i) => gtk::Button::builder().child(&adw::ButtonContent::builder().label(text).icon_name(i).build()).build(),
+        Some(i) => gtk::Button::builder().child(&adw::ButtonContent::builder().can_shrink(true).label(text).icon_name(i).build()).build(),
         None => gtk::Button::with_label(text),
     };
     match style {

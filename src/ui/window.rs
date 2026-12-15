@@ -52,6 +52,8 @@ impl Window {
                 }
             }
         });
+        // Closed screens are freed (release.rs).
+        crate::ui::release::watch(&win, &nav);
         let this = Self(Rc::new(Inner { win, nav, toasts, pending_files: RefCell::new(None), on_files: RefCell::new(None) }));
         CURRENT.with(|c| c.replace(Some(this.clone())));
         this

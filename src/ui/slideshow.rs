@@ -151,7 +151,8 @@ pub fn open(app: &App, ids: Vec<String>) {
     });
 
     // Controls (top row).
-    let bar = hbox(8);
+    // Tight enough for its controls at large text sizes.
+    let bar = hbox(4);
     bar.add_css_class("lumen-slideshow-bar");
     bar.set_valign(gtk::Align::Start);
     let win = app.window();
