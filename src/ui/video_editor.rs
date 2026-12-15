@@ -185,7 +185,7 @@ impl Ed {
         busy.append(&busy_label);
         busy.append(&busy_bar);
         busy.append(&busy_cancel);
-        let page = adw::NavigationPage::builder().title(t("Video")).tag("video-editor").build();
+        let page = adw::NavigationPage::builder().title(t("Video")).build();
         let duration = photo.meta.duration_ms.max(1);
         let has_audio = photo.meta.has_audio;
         let ed = Ed(Rc::new(Inner {

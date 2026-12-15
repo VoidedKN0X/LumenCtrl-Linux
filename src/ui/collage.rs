@@ -316,7 +316,7 @@ pub fn open(app: &App, ids: Vec<String>) {
             },
         );
     }
-    let page = adw::NavigationPage::builder().title(t("Collage")).tag("collage").child(&root).build();
+    let page = adw::NavigationPage::builder().title(t("Collage")).child(&root).build();
     app.window().push(&page);
 }
 

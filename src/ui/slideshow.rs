@@ -228,7 +228,7 @@ pub fn open(app: &App, ids: Vec<String>) {
     overlay.add_controller(keys);
     overlay.set_focusable(true);
 
-    let page = adw::NavigationPage::builder().title(t("Slideshow")).tag("slideshow").child(&overlay).build();
+    let page = adw::NavigationPage::builder().title(t("Slideshow")).child(&overlay).build();
     let w = app.window().widget().clone();
     {
         let w = w.clone();

@@ -281,7 +281,7 @@ pub fn open_from_env(app: &App) -> bool {
 impl Editor {
     fn new(app: &App, photo: Photo) -> Editor {
         let preview = Preview::new();
-        let page = adw::NavigationPage::builder().title(t("Edit")).tag("editor").build();
+        let page = adw::NavigationPage::builder().title(t("Edit")).build();
         let undo = gtk::Button::from_icon_name("edit-undo-symbolic");
         undo.set_tooltip_text(Some(t("Undo")));
         let redo = gtk::Button::from_icon_name("edit-redo-symbolic");
