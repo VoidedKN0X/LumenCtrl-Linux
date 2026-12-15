@@ -445,6 +445,7 @@ impl Editor {
                 fire(t("Shaken, not stirred 🍸"));
             }
         });
+        det.follow(&me.page);
         me.shake.replace(Some(det));
         self.changed(Change::Full);
     }

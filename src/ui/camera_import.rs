@@ -334,7 +334,7 @@ fn render_chips(s: &Rc<Screen>) {
 }
 
 fn short_date(ms: i64) -> String {
-    glib::DateTime::from_unix_local(ms / 1000).ok().and_then(|d| d.format("%x").ok()).map(|s| s.to_string()).unwrap_or_default()
+    glib::DateTime::from_unix_local(ms / 1000).ok().map(|d| crate::i18n::format_date(&d, "%x")).unwrap_or_default()
 }
 
 fn render(s: &Rc<Screen>) {

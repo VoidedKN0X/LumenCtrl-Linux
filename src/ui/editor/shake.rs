@@ -45,15 +45,22 @@ impl<T: PartialEq + Clone> ShakePreview<T> {
 const SHAKE_G: f32 = 2.7;
 const MIN_GAP: Duration = Duration::from_millis(2000);
 
+/// The accelerometer and what a shake calls.
+type Poll = (Rc<IioAccel>, Rc<dyn Fn()>);
+
 /// Calls `on_shake` on a firm shake while alive. Drop it (or call `stop`) to release the sensor.
 pub struct ShakeDetector {
     timer: RefCell<Option<glib::SourceId>>,
     proxy: RefCell<Option<gio::DBusProxy>>,
+    /// The IIO accelerometer and what a shake calls: read only while the editor is on screen in the
+    /// active window ([ShakeDetector::follow]), so it doesn't wake the phone 20 times a second otherwise.
+    poll: RefCell<Option<Poll>>,
+    window: RefCell<Option<(glib::WeakRef<gtk::Window>, glib::SignalHandlerId)>>,
 }
 
 impl ShakeDetector {
     pub fn start(on_shake: impl Fn() + 'static) -> Rc<ShakeDetector> {
-        let me = Rc::new(ShakeDetector { timer: RefCell::new(None), proxy: RefCell::new(None) });
+        let me = Rc::new(ShakeDetector { timer: RefCell::new(None), proxy: RefCell::new(None), poll: RefCell::new(None), window: RefCell::new(None) });
         let on_shake: Rc<dyn Fn()> = Rc::new(on_shake);
         let last = Rc::new(Cell::new(None::<Instant>));
         let fire = {
@@ -67,16 +74,8 @@ impl ShakeDetector {
             }
         };
         if let Some(dev) = iio_accel() {
-            // 20 Hz is plenty for a shake, and reading three small sysfs files is cheap.
-            let id = glib::timeout_add_local(Duration::from_millis(50), move || {
-                if let Some(g) = dev.read_g() {
-                    if g > SHAKE_G {
-                        fire();
-                    }
-                }
-                glib::ControlFlow::Continue
-            });
-            me.timer.replace(Some(id));
+            me.poll.replace(Some((Rc::new(dev), Rc::new(fire))));
+            me.resume();
         } else {
             let weak = Rc::downgrade(&me);
             gio::DBusProxy::for_bus(
@@ -117,9 +116,62 @@ impl ShakeDetector {
         me
     }
 
-    pub fn stop(&self) {
+    /// Reads the accelerometer only while `page` is shown in the active window.
+    pub fn follow(self: &Rc<Self>, page: &impl IsA<gtk::Widget>) {
+        let update = {
+            let weak = Rc::downgrade(self);
+            move |w: &gtk::Widget| {
+                let Some(me) = weak.upgrade() else { return };
+                let active = w.is_mapped() && w.root().and_downcast::<gtk::Window>().is_some_and(|r| r.is_active());
+                if active { me.resume() } else { me.pause() }
+            }
+        };
+        let page = page.as_ref().clone();
+        let (u, weak) = (update.clone(), Rc::downgrade(self));
+        page.connect_map(move |p| {
+            u(p);
+            // The window it's in: following whether it's the active one.
+            let Some(me) = weak.upgrade() else { return };
+            let none = me.window.borrow().is_none();
+            if let (true, Some(win)) = (none, p.root().and_downcast::<gtk::Window>()) {
+                let (u, pw) = (u.clone(), p.downgrade());
+                let id = win.connect_is_active_notify(move |_| {
+                    if let Some(p) = pw.upgrade() {
+                        u(&p);
+                    }
+                });
+                me.window.replace(Some((win.downgrade(), id)));
+            }
+        });
+        page.connect_unmap(move |p| update(p));
+    }
+
+    fn resume(&self) {
+        if self.timer.borrow().is_some() {
+            return;
+        }
+        let Some((dev, fire)) = self.poll.borrow().clone() else { return };
+        // 20 Hz is plenty for a shake, and reading three small sysfs files is cheap.
+        let id = glib::timeout_add_local(Duration::from_millis(50), move || {
+            if dev.read_g().is_some_and(|g| g > SHAKE_G) {
+                fire();
+            }
+            glib::ControlFlow::Continue
+        });
+        self.timer.replace(Some(id));
+    }
+
+    fn pause(&self) {
         if let Some(id) = self.timer.take() {
             id.remove();
+        }
+    }
+
+    pub fn stop(&self) {
+        self.pause();
+        self.poll.replace(None);
+        if let Some((w, id)) = self.window.take().and_then(|(w, id)| Some((w.upgrade()?, id))) {
+            w.disconnect(id);
         }
         if let Some(p) = self.proxy.take() {
             p.call("ReleaseAccelerometer", None, gio::DBusCallFlags::NONE, 2000, gio::Cancellable::NONE, |_| {});

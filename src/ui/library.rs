@@ -92,7 +92,7 @@ pub struct Thumbs {
     cache: RefCell<HashMap<String, gtk::gdk::Texture>>,
     pending: RefCell<HashSet<String>>,
     queue: Arc<(Mutex<Vec<(String, Photo)>>, Condvar)>,
-    on_ready: RefCell<Vec<Box<dyn Fn(&str, &gtk::gdk::Texture)>>>,
+    on_ready: RefCell<Vec<Rc<dyn Fn(&str, &gtk::gdk::Texture)>>>,
 }
 
 const THUMB_CACHE: usize = 600;
@@ -162,7 +162,9 @@ impl Thumbs {
                     }
                     c.insert(key.clone(), tex.clone());
                 }
-                for f in me.on_ready.borrow().iter() {
+                // Not borrowed while they run (one may add another).
+                let fs: Vec<_> = me.on_ready.borrow().clone();
+                for f in fs {
                     f(&key, &tex);
                 }
             }
@@ -184,7 +186,7 @@ impl Thumbs {
     }
 
     pub fn on_ready(&self, f: impl Fn(&str, &gtk::gdk::Texture) + 'static) {
-        self.on_ready.borrow_mut().push(Box::new(f));
+        self.on_ready.borrow_mut().push(Rc::new(f));
     }
 }
 

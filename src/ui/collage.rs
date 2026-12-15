@@ -138,6 +138,9 @@ impl State {
     }
 }
 
+/// A chip group's chips (weakly: see chip_group).
+type Chips = Rc<RefCell<Vec<(usize, gtk::glib::WeakRef<gtk::Button>)>>>;
+
 /// A labelled slider with its value (×1000, as Android shows it); double-tap the label resets.
 fn slider(name: &str, max: f64, value: f32, reset: f32, on: impl Fn(f32) + 'static) -> gtk::Box {
     let b = vbox(2);
@@ -235,12 +238,14 @@ pub fn open(app: &App, ids: Vec<String>) {
     controls.append(&mono(t("Layout")));
     let chip_group = |items: Vec<(usize, String)>, cur: usize, set: Rc<dyn Fn(usize)>| {
         let b = hbox(6);
-        let bs: Rc<RefCell<Vec<(usize, gtk::Button)>>> = Rc::new(RefCell::new(vec![]));
+        // Weak: each chip's handler holding the chips (and through `set` the photos) would be a cycle.
+        let bs: Chips = Rc::new(RefCell::new(vec![]));
         for (i, name) in items {
             let (bs2, set) = (bs.clone(), set.clone());
             let c = chip(&name, i == cur, None, move || {
                 set(i);
                 for (x, b) in bs2.borrow().iter() {
+                    let Some(b) = b.upgrade() else { continue };
                     if *x == i {
                         b.add_css_class("lumen-chip-on");
                     } else {
@@ -249,7 +254,7 @@ pub fn open(app: &App, ids: Vec<String>) {
                 }
             });
             b.append(&c);
-            bs.borrow_mut().push((i, c));
+            bs.borrow_mut().push((i, c.downgrade()));
         }
         b
     };

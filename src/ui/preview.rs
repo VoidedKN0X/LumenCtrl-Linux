@@ -43,7 +43,9 @@ struct Gl {
 
 struct Inner {
     area: gtk::GLArea,
-    gl: RefCell<Option<Gl>>,
+    /// Shared with the unrealize handler, which frees the GL objects even when the editor has already
+    /// gone (GTK's GL contexts share their objects: left behind, they stayed for good).
+    gl: Rc<RefCell<Option<Gl>>>,
     pending: RefCell<Pending>,
     params: RefCell<EditParams>,
     options: Cell<DrawOptions>,
@@ -72,7 +74,7 @@ impl Preview {
         area.set_vexpand(true);
         let p = Preview(Rc::new(Inner {
             area: area.clone(),
-            gl: RefCell::new(None),
+            gl: Rc::new(RefCell::new(None)),
             pending: RefCell::new(Pending::default()),
             params: RefCell::new(EditParams::default()),
             options: Cell::new(DrawOptions::default()),
@@ -109,11 +111,10 @@ impl Preview {
                 }
             }
         });
-        let w = Rc::downgrade(&p.0);
+        let gl_cell = p.0.gl.clone();
         area.connect_unrealize(move |a| {
-            let Some(me) = w.upgrade() else { return };
             a.make_current();
-            if let Some(mut g) = me.gl.take() {
+            if let Some(mut g) = gl_cell.take() {
                 g.program.release(&g.gl);
                 for t in [g.tex.take(), g.ai.take(), g.dn.take(), g.gain.take().map(|x| x.0)].into_iter().flatten() {
                     t.delete(&g.gl);
@@ -302,8 +303,13 @@ impl Preview {
         if me.on_histogram.borrow().is_some() {
             let hist = histogram(g, tex, &p, &opt);
             area.attach_buffers();
-            if let Some(cb) = me.on_histogram.borrow().as_ref() {
+            // Not borrowed while it runs (it may set a new one).
+            let cb = me.on_histogram.take();
+            if let Some(cb) = &cb {
                 cb(hist);
+            }
+            if me.on_histogram.borrow().is_none() {
+                me.on_histogram.replace(cb);
             }
         }
     }

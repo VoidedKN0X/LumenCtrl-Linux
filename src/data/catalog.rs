@@ -146,7 +146,7 @@ impl PhotoMeta {
         parts.extend(self.camera.clone());
         parts.extend(self.lens.clone());
         if let Some(ts) = self.taken_at {
-            if let Some(d) = gtk::glib::DateTime::from_unix_local(ts.div_euclid(1000)).ok().and_then(|d| d.format("%Y-%m-%d %B %Y").ok()) {
+            if let Some(d) = gtk::glib::DateTime::from_unix_local(ts.div_euclid(1000)).ok().map(|d| crate::i18n::format_date(&d, "%Y-%m-%d %B %Y")) {
                 parts.push(d.to_string());
             }
         }

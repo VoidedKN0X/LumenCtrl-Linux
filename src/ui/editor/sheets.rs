@@ -11,8 +11,7 @@ use crate::i18n::{f, t};
 fn date_time(ms: i64) -> String {
     gtk::glib::DateTime::from_unix_local(ms / 1000)
         .ok()
-        .and_then(|d| d.format("%e %b %Y, %H:%M").ok())
-        .map(|s| s.trim().to_string())
+        .map(|d| crate::i18n::format_date(&d, "%e %b %Y, %H:%M").trim().to_string())
         .unwrap_or_default()
 }
 
