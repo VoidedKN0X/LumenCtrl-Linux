@@ -533,6 +533,10 @@ impl Editor {
         let more = gtk::MenuButton::builder().icon_name("view-more-symbolic").menu_model(&menu).tooltip_text(t("More actions")).build();
         more.add_css_class("flat");
         more.add_css_class("ed-icon");
+        // Ghost, as on Android: the inner button flat too (no tile fill).
+        if let Some(inner) = more.first_child() {
+            inner.add_css_class("flat");
+        }
         bar.append(&more);
 
         me.export.set_tooltip_text(Some(t("Export or share")));

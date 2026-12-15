@@ -8,6 +8,8 @@ button { border-radius: 999px; }
 /* CtrlButton / CtrlIconButton (Bordered): filled with the soft tile tone instead of an outline. */
 button:not(.flat):not(.suggested-action):not(.destructive-action):not(.chip):not(.ctrl-tab):not(.ed-tool):not(.vid-tab):not(.ed-swatch):not(.lumen-thumb-btn) { background-color: var(--ctrl-tile); box-shadow: none; border: none; }
 button.suggested-action { background: var(--accent-bg-color); color: var(--accent-fg-color); }
+/* CtrlButton: 44 tall, 16 side padding (Adwaita's pill has 32, which cut "Save to gallery" short). */
+button.pill { padding: 10px 16px; }
 entry, .entry { border-radius: 16px; background: var(--ctrl-tile); border: none; box-shadow: none; outline: none; }
 .dim-label, .caption-muted { color: var(--ctrl-muted); opacity: 1; }
 /* Switches (CtrlToggle): 52 by 32, fully round, the accent when on. */
@@ -107,12 +109,14 @@ gridview.lumen-grid > child { padding: 4px; background: transparent; }
 .lumen-on-black { color: #fff; }
 .lumen-selbar { padding: 0 4px; }
 .lumen-selbar .lumen-icon-btn, .lumen-selbar .lumen-icon-btn > button { min-width: 40px; }
+/* The library bar: 40 wide icon buttons, so "Importieren" fits whole next to them at 360 px. */
+.lumen-bar button.lumen-icon-btn { min-width: 40px; padding-left: 0; padding-right: 0; }
 /* Photo editor (ui/editor) */
 .editor .ed-icon { min-width: 40px; min-height: 40px; border-radius: 999px; }
 .editor .ed-tools { padding: 0 6px; min-height: 60px; }
 /* The tool bar (CtrlNavPill): the active tool a soft accent pill with its name, the others icons. */
-.editor .ed-tool { border-radius: 999px; min-height: 48px; margin: 6px 0; padding: 0 12px; background: none; color: var(--ctrl-muted); box-shadow: none; transition: background 200ms, color 200ms; }
-.editor .ed-tool:checked { background: var(--ctrl-tab-fill); color: var(--ctrl-tab-ink); padding: 0 18px; }
+.editor .ed-tool { border-radius: 999px; min-height: 48px; margin: 6px 0; padding: 0 8px; background: none; color: var(--ctrl-muted); box-shadow: none; transition: background 200ms, color 200ms; }
+.editor .ed-tool:checked { background: var(--ctrl-tab-fill); color: var(--ctrl-tab-ink); padding: 0 14px; }
 .editor .ed-tool label { font-weight: 600; }
 .ed-chip { min-height: 36px; padding: 0 12px; font-size: 9.75pt; font-weight: 600; border-radius: 999px; background: var(--ctrl-tile); color: var(--window-fg-color); box-shadow: none; }
 .ed-chip.on { background: var(--ctrl-tab-fill); color: var(--ctrl-tab-ink); }

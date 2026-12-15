@@ -319,6 +319,11 @@ pub fn menu_button(icon: &str, tooltip: &str, items: impl Fn() -> Vec<MenuItem> 
     let pop = gtk::Popover::builder().has_arrow(false).css_classes(["menu", "lumen-menu"]).build();
     let mb = gtk::MenuButton::builder().icon_name(icon).tooltip_text(tooltip).popover(&pop).css_classes(["flat", "circular", "lumen-icon-btn"]).build();
     mb.update_property(&[gtk::accessible::Property::Label(tooltip)]);
+    // A ghost icon button (CtrlButtonStyle.Ghost): the inner button is flat too, so the tile fill of
+    // bordered buttons doesn't apply to it.
+    if let Some(inner) = mb.first_child() {
+        inner.add_css_class("flat");
+    }
     pop.connect_show(move |pop| {
         let b = vbox(0);
         for it in items() {
@@ -355,7 +360,9 @@ pub fn mono(text: &str) -> gtk::Label {
 
 /// The floating pill bar at the bottom of a screen (Island / Tonal bar).
 pub fn floating_bar() -> gtk::Box {
-    let b = hbox(4);
+    // No gaps between the buttons, as on Android (a Row of 44 dp icon buttons): room for the
+    // longer Import labels (Importeren, Importieren).
+    let b = hbox(0);
     b.add_css_class("ctrl-tabbar");
     b.add_css_class("lumen-bar");
     b.set_valign(gtk::Align::End);
