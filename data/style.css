@@ -20,10 +20,10 @@ switch:disabled { opacity: 0.45; }
 popover > contents { border-radius: 22px; box-shadow: none; border: none; background: var(--ctrl-nav); }
 toast { border-radius: 22px; background: var(--ctrl-nav); color: var(--window-fg-color); box-shadow: none; }
 dialog.alert > .dialog-contents, dialog.alert floating-sheet, dialog.alert > sheet { border-radius: 28px; }
-/* The floating bars (CtrlNavPill, library and camera import bars): a pill 60 tall, 20 above the bottom,
+/* The floating bars (CtrlNavPill, library and camera import bars): a pill 60 tall, 12 above the bottom,
    in the mint's highest tone 42% see-through with a thin edge and a soft shadow. */
 .ctrl-tabbar {
-  margin: 0 20px 20px 20px;
+  margin: 0 20px 12px 20px;
   padding: 0 6px;
   min-height: 60px;
   border-radius: 999px;
@@ -84,7 +84,7 @@ button.chip, menubutton.chip > button { border-radius: 999px; padding: 6px 14px;
 button.chip.lumen-chip-on, menubutton.chip.lumen-chip-on > button { background: var(--ctrl-tab-fill); color: var(--ctrl-tab-ink); }
 .lumen-swatch { min-width: 12px; min-height: 12px; border-radius: 6px; }
 /* The grid: 20 px sides, 8 px between tiles, room for the floating bar. */
-gridview.lumen-grid { background: transparent; padding: 0 16px 104px 16px; }
+gridview.lumen-grid { background: transparent; padding: 0 16px 96px 16px; }
 gridview.lumen-grid > child { padding: 4px; background: transparent; }
 .lumen-thumb { border-radius: 14px; background: var(--card-bg-color); }
 .lumen-thumb:focus-visible { outline: 2px solid var(--accent-color); outline-offset: -2px; }
@@ -96,7 +96,7 @@ gridview.lumen-grid > child { padding: 4px; background: transparent; }
 .lumen-bar.solid { background: var(--ctrl-highest); }
 /* What a floating bar blurs gets the page colour, as Haze's backgroundColor does (blurbar.rs). */
 .ctrl-blur-source { background-color: var(--window-bg-color); }
-.lumen-bar { min-height: 60px; padding: 0 8px; margin: 0 20px 20px 20px; }
+.lumen-bar { min-height: 60px; padding: 0 8px; margin: 0 20px 12px 20px; }
 /* CtrlButton (Accent): 44 tall, 16 at the sides. */
 .lumen-bar-main { min-height: 44px; padding: 0 16px; }
 .lumen-menu-item { min-height: 40px; padding: 0 14px; border-radius: 16px; }

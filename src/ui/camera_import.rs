@@ -63,7 +63,7 @@ pub fn open(app: &App) {
     root.append(&head);
     let body = vbox(10);
     body.add_css_class("lumen-pad");
-    body.set_margin_bottom(96);
+    body.set_margin_bottom(88);
     let scroller = gtk::ScrolledWindow::builder().child(&body).hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).build();
     root.append(&scroller);
 
