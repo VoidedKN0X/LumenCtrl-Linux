@@ -22,6 +22,24 @@
     </ul>
   </description>
   <launchable type="desktop-id">com.vknxworks.LumenCtrl.desktop</launchable>
+  <screenshots>
+    <screenshot type="default">
+      <caption>The photo library</caption>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/LumenCtrl-Linux/main/data/screenshots/1-library.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Non-destructive editing</caption>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/LumenCtrl-Linux/main/data/screenshots/2-editor.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Collages</caption>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/LumenCtrl-Linux/main/data/screenshots/3-collage.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Export options</caption>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/LumenCtrl-Linux/main/data/screenshots/4-export.png</image>
+    </screenshot>
+  </screenshots>
   <url type="homepage">https://github.com/VoidedKN0X/LumenCtrl-Linux</url>
   <url type="bugtracker">https://github.com/VoidedKN0X/LumenCtrl-Linux/issues</url>
   <url type="vcs-browser">https://github.com/VoidedKN0X/LumenCtrl-Linux</url>

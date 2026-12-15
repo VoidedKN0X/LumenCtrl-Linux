@@ -12,6 +12,10 @@ Every change is non-destructive: the original stays untouched in LumenCtrl's pri
 your edit is a small settings file beside it. A library exported on Android imports here and the
 other way round, and so do settings files.
 
+## Screenshots
+
+<p><img src="data/screenshots/1-library.png" width="200" alt="The photo library"> <img src="data/screenshots/2-editor.png" width="200" alt="Non-destructive editing"> <img src="data/screenshots/3-collage.png" width="200" alt="Collages"></p>
+
 ## Install on your phone (postmarketOS / Alpine, aarch64)
 
 **With apk (recommended).** Add the [Ctrl apk repository](https://github.com/VoidedKN0X/ctrl-apk) to the phone once (three commands, in its README), then:
