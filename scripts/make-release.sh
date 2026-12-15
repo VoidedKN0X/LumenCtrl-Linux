@@ -9,7 +9,7 @@ R=target/release-pkg/LumenCtrl-Linux-$V-aarch64-alpine
 rm -rf "$R"; mkdir -p "$R"
 cp target/aarch64-unknown-linux-musl/release/lumenctrl "$R/"
 mkdir -p "$R/models"; cp data/models/* "$R/models/"
-cp data/com.vknxworks.LumenCtrl.desktop data/icons/com.vknxworks.LumenCtrl.png LICENSE "$R/"
+cp data/com.vknxworks.LumenCtrl.desktop data/com.vknxworks.LumenCtrl.metainfo.xml data/icons/com.vknxworks.LumenCtrl.png LICENSE "$R/"
 cat > "$R/install.sh" <<'INST'
 #!/bin/sh
 # Installs LumenCtrl for the current user (no root). Run on the phone:  sh install.sh

@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.vknxworks.LumenCtrl</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <name>LumenCtrl</name>
+  <summary>Private, offline photo and video editor</summary>
+  <developer id="com.vknxworks">
+    <name>VKNXWorks</name>
+  </developer>
+  <description>
+    <p>LumenCtrl is a private, offline photo and video editor. Every change is non-destructive: the original stays untouched and your edit is a small settings file beside it. The develop shader runs on the phone's GPU, and its AI masks and denoise run on the phone too.</p>
+    <p>It is the Linux version of LumenCtrl for Android, and it never goes online.</p>
+    <ul>
+      <li>Non-destructive editing with every develop tool</li>
+      <li>Masks, and offline AI masks and denoise</li>
+      <li>Heal, clone and object removal</li>
+      <li>Crop, text and drawing</li>
+      <li>Presets, LUTs and HDR</li>
+      <li>Video editing</li>
+      <li>A library with import and export</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">com.vknxworks.LumenCtrl.desktop</launchable>
+  <url type="homepage">https://github.com/VoidedKN0X/LumenCtrl-Linux</url>
+  <url type="bugtracker">https://github.com/VoidedKN0X/LumenCtrl-Linux/issues</url>
+  <url type="vcs-browser">https://github.com/VoidedKN0X/LumenCtrl-Linux</url>
+  <categories>
+    <category>Graphics</category>
+    <category>Photography</category>
+    <category>RasterGraphics</category>
+    <category>AudioVideo</category>
+    <category>Video</category>
+  </categories>
+  <provides>
+    <binary>lumenctrl</binary>
+  </provides>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>touch</control>
+    <control>keyboard</control>
+    <control>pointing</control>
+    <internet>offline-only</internet>
+  </supports>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.0.2" date="2026-12-15">
+      <description>
+        <p>Full review: memory leaks fixed, lower idle battery use, smoother scrolling with the Android blur, text grows with the system text size, no keyboard popping up on page open, a "Run in the background" switch where the app can run in the background, translations and dates in your language, and many smaller look and stability fixes.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/LumenCtrl-Linux/releases/tag/v1.0.2</url>
+    </release>
+    <release version="1.0.1" date="2026-12-14">
+      <description>
+        <p>The Ctrl Tonal look of the Android app: colours from one tone (colour from the system accent by default), floating tab bar, new cards, switches and top bars, new app icon, system fonts. See-through pill bars and filled rounded controls as in Android 0.12; the Dutch Import button fits the bar.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/LumenCtrl-Linux/releases/tag/v1.0.1</url>
+    </release>
+    <release version="1.0.0" date="2026-12-13">
+      <description>
+        <p>First release.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/LumenCtrl-Linux/releases/tag/v1.0.0</url>
+    </release>
+  </releases>
+</component>
