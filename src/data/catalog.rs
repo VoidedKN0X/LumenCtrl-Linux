@@ -220,7 +220,7 @@ fn mtime_ms(p: &Path) -> i64 {
 /// Writes through `<file>.tmp` and a rename, like Catalog.atomicWrite.
 fn atomic_write(file: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let tmp = PathBuf::from(format!("{}.tmp", file.display()));
-    std::fs::write(&tmp, bytes)?;
+    crate::data::paths::write_private(&tmp, bytes)?;
     std::fs::rename(&tmp, file).inspect_err(|_| {
         let _ = std::fs::remove_file(&tmp);
     })
