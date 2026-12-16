@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The app lock (LockVault.kt, AppLock.kt): an app PIN of its own that encrypts the server passwords.
+//! The app lock (LockVault.kt, AppLock.kt): an app PIN of its own. In LumenCtrl it is a screen lock:
+//! it keeps the window closed to someone holding the phone. The library's files are not encrypted
+//! with it (they are private files of this user, as on Android).
 //!
-//! - A random 32-byte vault key seals the passwords (AES-256-GCM). It is kept in the keyring wrapped
-//!   with a key stretched from the PIN (600,000 rounds of PBKDF2-SHA256), and only exists in memory
-//!   while LumenCtrl is unlocked. The PIN itself is never stored.
+//! - A random 32-byte vault key is kept in the keyring wrapped with a key stretched from the PIN
+//!   (600,000 rounds of PBKDF2-SHA256), and only exists in memory while LumenCtrl is unlocked:
+//!   opening it is how a PIN is checked. The PIN itself is never stored.
 //! - Fingerprint unlock (fprintd) releases a second copy of the vault key kept in the keyring; the
 //!   PIN is still needed after the phone restarts and at least every 72 hours.
 //! - Wrong PINs: after 5 tries a wait of 30 seconds, doubling up to 15 minutes. The wait is measured
