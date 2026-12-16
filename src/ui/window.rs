@@ -120,6 +120,11 @@ impl Window {
         if self.0.nav.visible_page().and_then(|p| p.tag()).as_deref() == Some("lock") {
             return;
         }
+        // Already locked with something opened over the lock screen: back to it, never a second one.
+        if self.0.nav.find_page("lock").is_some() {
+            self.0.nav.pop_to_tag("lock");
+            return;
+        }
         crate::data::lock::lock();
         crate::ui::lock::lock_screen(self);
     }

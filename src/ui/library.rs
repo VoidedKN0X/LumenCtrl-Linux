@@ -436,6 +436,8 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     top.append(&wordmark);
     top.append(&gtk::Box::builder().css_classes(["lumen-dot"]).valign(gtk::Align::Center).build());
     let off = mono(t("Offline"));
+    // One line beside the wordmark ("HORS LIGNE" broke in two).
+    off.set_wrap(false);
     off.add_css_class("lumen-strong");
     top.append(&off);
     header_box.append(&top);

@@ -18,6 +18,26 @@ use crate::ui::app::App;
 use crate::ui::library::{chip, mono};
 use crate::ui::widgets::*;
 
+/// "Save to gallery" beside "Share". When their labels don't fit side by side on this screen
+/// (French), Share shows its icon alone, so "Save to gallery" isn't cut short. Measured once the
+/// sheet shows, when the buttons have their real style.
+fn action_row(app: &App, save: &gtk::Button, share: &gtk::Button) -> gtk::Box {
+    let row = hbox(8);
+    row.append(save);
+    row.append(share);
+    let (win, save, share) = (app.window().widget().clone(), save.clone(), share.clone());
+    row.connect_map(move |_| {
+        let natural = |b: &gtk::Button| b.measure(gtk::Orientation::Horizontal, -1).1;
+        let room = win.width() - 40;
+        if room > 0 && natural(&save) + natural(&share) + 8 > room {
+            share.set_tooltip_text(Some(t("Share")));
+            share.update_property(&[gtk::accessible::Property::Label(t("Share"))]);
+            share.set_child(Some(&gtk::Image::from_icon_name("lumenctrl-share-symbolic")));
+        }
+    });
+    row
+}
+
 /// The long edge choices (ExportSheet.SIZES): Full, 4096, 2048, 1080.
 pub const SIZES: [Option<i32>; 4] = [None, Some(4096), Some(2048), Some(1080)];
 
@@ -161,16 +181,13 @@ pub fn show(app: &App, ids: Vec<String>) {
 
     let n = ids.len();
     let title = if n == 1 { t("Export").to_string() } else { f("Export {x} photos", &[("x", &n)]) };
-    let buttons = hbox(8);
     let save = button(t("Save to gallery"), Some("folder-download-symbolic"), |_| {});
     save.add_css_class("suggested-action");
     save.add_css_class("pill");
     save.set_hexpand(true);
     let share = button(t("Share"), Some("lumenctrl-share-symbolic"), |_| {});
     share.add_css_class("pill");
-    buttons.append(&save);
-    buttons.append(&share);
-    content.append(&buttons);
+    content.append(&action_row(app, &save, &share));
     let foot = mono(t("Rendered on this device · nothing is uploaded"));
     content.append(&foot);
 
@@ -217,16 +234,13 @@ pub fn video_sheet(app: &App, title: &str, on: impl Fn(u32, bool) + 'static) {
     }
     content.append(&row);
     content.append(&label(t("H.264 MP4, 30 fps. Edits, trim and speed are applied; original audio is copied when the speed is normal."), &["dim-label"]));
-    let bb = hbox(8);
     let save = button(t("Save to gallery"), Some("folder-download-symbolic"), |_| {});
     save.add_css_class("suggested-action");
     save.add_css_class("pill");
     save.set_hexpand(true);
     let share = button(t("Share"), Some("lumenctrl-share-symbolic"), |_| {});
     share.add_css_class("pill");
-    bb.append(&save);
-    bb.append(&share);
-    content.append(&bb);
+    content.append(&action_row(app, &save, &share));
     content.append(&mono(t("Rendered on this device · nothing is uploaded")));
     let d = sheet(app.window().widget(), title, &content);
     let on = Rc::new(on);
