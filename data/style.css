@@ -45,6 +45,7 @@ dialog.alert > .dialog-contents, dialog.alert floating-sheet, dialog.alert > she
 .brand { font-weight: 700; font-size: 0.75em; letter-spacing: 2px; color: var(--ctrl-muted); }
 .lock-badge { border-radius: 24px; background: var(--accent-bg-color); color: var(--accent-fg-color); min-width: 72px; min-height: 72px; }
 .pin-dots { font-size: 21pt; letter-spacing: 8px; }
+.pin-dots.pin-dots-long { font-size: 14pt; letter-spacing: 4px; }
 .pin-key { min-width: 72px; min-height: 56px; font-size: 16.5pt; border-radius: 999px; }
 .footer-badges { font-weight: 700; font-size: 0.75em; letter-spacing: 1.5px; color: var(--ctrl-muted); }
 .banner-error { background: var(--ctrl-error-container); color: var(--ctrl-on-error-container); border-radius: 28px; padding: 14px 12px 6px 16px; }

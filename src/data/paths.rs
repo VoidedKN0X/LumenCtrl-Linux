@@ -19,6 +19,13 @@ pub fn files_dir() -> PathBuf {
     if let Ok(d) = crate::hook!("LUMENCTRL_DATA") {
         return ensure(PathBuf::from(d));
     }
+    // Unit tests never touch the real library, whatever features they are built with (without
+    // "testhooks" the hook above is off, and two tests wrote into the user's data folder).
+    #[cfg(test)]
+    {
+        return ensure(std::env::var("LUMENCTRL_DATA").map(PathBuf::from).unwrap_or_else(|_| std::env::temp_dir().join(format!("lumenctrl-unit-{}", std::process::id()))));
+    }
+    #[allow(unreachable_code)]
     ensure(gtk::glib::user_data_dir().join("lumenctrl"))
 }
 

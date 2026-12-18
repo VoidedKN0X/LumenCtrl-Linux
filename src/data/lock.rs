@@ -20,6 +20,8 @@ use base64::Engine;
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
 
+use crate::data::guard;
+
 pub const PIN_MIN: usize = 6;
 pub const PIN_MAX: usize = 12;
 const ROUNDS: u32 = 600_000;
@@ -99,17 +101,32 @@ fn aes_open(key: &[u8; 32], data: &[u8]) -> Option<Vec<u8>> {
 }
 
 
-fn kek(pin: &str, salt: &[u8]) -> [u8; 32] {
+/// The key that wraps the vault key: the PIN stretched (PBKDF2), then, from version 2 on, keyed with
+/// the pepper from the keyring (HMAC-SHA256, as one PBKDF2 round), so the wrapped key alone isn't
+/// enough to try PINs against.
+fn kek(pin: &str, salt: &[u8], pepper: Option<&[u8; 32]>) -> [u8; 32] {
     let mut out = [0u8; 32];
     pbkdf2::pbkdf2_hmac::<sha2::Sha256>(pin.as_bytes(), salt, ROUNDS, &mut out);
+    if let Some(p) = pepper {
+        let mut mixed = [0u8; 32];
+        pbkdf2::pbkdf2_hmac::<sha2::Sha256>(&out, p, 1, &mut mixed);
+        guard::wipe(&mut out);
+        out = mixed;
+    }
     out
 }
+
+/// What [VaultFile::v] is for a key wrapped with the pepper.
+const WITH_PEPPER: u32 = 2;
 
 #[derive(Serialize, Deserialize, Default)]
 struct VaultFile {
     salt: String,
     wrapped: String,
     pin_len: usize,
+    /// 0 (releases before the pepper): PBKDF2 only. 2: with the keyring pepper.
+    #[serde(default)]
+    v: u32,
 }
 
 // ---------- State on disk (not secret) ----------
@@ -166,7 +183,66 @@ fn save_state(s: &LockState) {
     if let Some(d) = p.parent() {
         let _ = std::fs::create_dir_all(d);
     }
-    let _ = std::fs::write(p, serde_json::to_vec(s).unwrap_or_default());
+    let _ = guard::write_private(&p, &serde_json::to_vec(s).unwrap_or_default());
+}
+
+// ---------- The keyring's copy of the lock state ----------
+
+/// The keyring also knows that a lock is set and how many wrong PINs there were, so deleting
+/// the app's files neither turns the lock off nor resets the wait.
+fn mark_of(st: &LockState) -> guard::Mark {
+    guard::Mark { on: enabled(), failed: st.failed, wait_ms: st.lockout_remaining_s.max(0) * 1000 }
+}
+
+async fn sync_mark() {
+    let m = mark_of(&load_state());
+    let _ = tokio::task::spawn_blocking(move || {
+        if m.on {
+            guard::mark_save(crate::app_id(), &m);
+        } else {
+            guard::mark_clear(crate::app_id());
+        }
+    })
+    .await;
+}
+
+/// Call once at start (on a thread: it asks the keyring): brings the app's files and the keyring's copy in
+/// line. A lock the keyring knows of is on even when the files are gone, and the larger wrong-PIN
+/// count and wait win. A lock set by a release before this is written to the keyring here. With
+/// a keyring that doesn't answer, the files are what counts, as before.
+/// True when a lock was turned back on: the caller shows the lock screen.
+pub fn reconcile() -> bool {
+    let mut restored = false;
+    guard::make_private(&state_path());
+    let mut st = load_state();
+    match guard::mark_load(crate::app_id()) {
+        Ok(Some(m)) if m.on => {
+            let mut changed = false;
+            if !st.app_lock {
+                st.app_lock = true;
+                changed = true;
+                restored = true;
+            }
+            if m.failed > st.failed {
+                st.failed = m.failed;
+                changed = true;
+            }
+            if m.wait_ms > st.lockout_remaining_s.max(0) * 1000 {
+                st.lockout_remaining_s = (m.wait_ms + 999) / 1000;
+                st.lockout_base_s = now_s();
+                st.lockout_boot = boot_id();
+                changed = true;
+            }
+            if changed {
+                save_state(&st);
+            }
+        }
+        Ok(_) if enabled() => {
+            guard::mark_save(crate::app_id(), &mark_of(&st));
+        }
+        _ => {}
+    }
+    restored
 }
 
 // ---------- Public API ----------
@@ -194,9 +270,11 @@ async fn store_pin(pin: &str, key: &[u8; 32]) -> bool {
     let mut salt = [0u8; 16];
     rand::thread_rng().fill_bytes(&mut salt);
     let p = pin.to_string();
-    let k = tokio::task::spawn_blocking(move || kek(&p, &salt)).await.unwrap_or([0u8; 32]);
+    // Without the pepper (a keyring that doesn't answer) nothing is stored: the old PIN stays.
+    let Some(mut k) = tokio::task::spawn_blocking(move || guard::pepper(crate::app_id(), true).map(|pepper| kek(&p, &salt, Some(&pepper)))).await.ok().flatten() else { return false };
     let wrapped = aes_seal(&k, key);
-    let file = VaultFile { salt: b64().encode(salt), wrapped: b64().encode(wrapped), pin_len: pin.len() };
+    guard::wipe(&mut k);
+    let file = VaultFile { salt: b64().encode(salt), wrapped: b64().encode(wrapped), pin_len: pin.len(), v: WITH_PEPPER };
     kr_put("vault", "LumenCtrl app lock", serde_json::to_vec(&file).unwrap_or_default()).await
 }
 
@@ -213,6 +291,7 @@ pub async fn set_up(pin: String) -> bool {
     prefs_save(&p);
     mark_pin_used();
     UNLOCKED_ONCE.store(true, Ordering::SeqCst);
+    sync_mark().await;
     true
 }
 
@@ -235,8 +314,13 @@ pub async fn disable() {
     p.app_lock_fingerprint = false;
     p.lock_changes = false;
     prefs_save(&p);
-    *KEY.lock().unwrap() = None;
+    drop_key();
     LOCKED.store(false, Ordering::SeqCst);
+    let _ = tokio::task::spawn_blocking(|| {
+        guard::mark_clear(crate::app_id());
+        guard::pepper_clear(crate::app_id());
+    })
+    .await;
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -267,24 +351,53 @@ pub async fn unlock_with_pin(pin: String) -> PinResult {
         eprintln!("vault read in {:?}", t0.elapsed());
     }
     let (Ok(salt), Ok(wrapped)) = (b64().decode(&file.salt), b64().decode(&file.wrapped)) else { return PinResult::Wrong };
-    let k = tokio::task::spawn_blocking(move || kek(&pin, &salt)).await.unwrap_or([0u8; 32]);
+    let peppered = file.v >= WITH_PEPPER;
+    let pin2 = pin.clone();
+    let k = tokio::task::spawn_blocking(move || {
+        if peppered {
+            // A PIN stored with the pepper can't be checked without it (the keyring didn't answer).
+            guard::pepper(crate::app_id(), false).map(|p| kek(&pin2, &salt, Some(&p)))
+        } else {
+            Some(kek(&pin2, &salt, None))
+        }
+    })
+    .await
+    .ok()
+    .flatten();
+    let Some(mut k) = k else {
+        // Not a wrong PIN: this try doesn't count.
+        let mut st = load_state();
+        st.failed = st.failed.saturating_sub(1);
+        save_state(&st);
+        return PinResult::Wrong;
+    };
     if dbg {
         eprintln!("key derived after {:?}", t0.elapsed());
     }
     match aes_open(&k, &wrapped).and_then(|v| <[u8; 32]>::try_from(v.as_slice()).ok()) {
         Some(key) => {
+            guard::wipe(&mut k);
             let mut st = load_state();
             st.failed = 0;
+            st.lockout_remaining_s = 0;
             save_state(&st);
             *KEY.lock().unwrap() = Some(key);
             mark_pin_used();
+            // A PIN from a release before the pepper is wrapped again with it (the old item stays
+            // as it was when that doesn't work, and is tried again next time).
+            if !peppered {
+                let _ = store_pin(&pin, &key).await;
+            }
+            sync_mark().await;
             PinResult::Ok
         }
         None => {
+            guard::wipe(&mut k);
             if fails >= MAX_TRIES {
                 let shift = ((fails - MAX_TRIES) / MAX_TRIES).min(5);
                 start_lockout((30i64 << shift).min(900));
             }
+            sync_mark().await;
             PinResult::Wrong
         }
     }
@@ -361,7 +474,7 @@ pub async fn unlock_with_fingerprint() -> bool {
 pub async fn reset() {
     kr_delete("vault").await;
     kr_delete("vault-bio").await;
-    *KEY.lock().unwrap() = None;
+    drop_key();
     let _ = std::fs::remove_file(state_path());
     let mut p = prefs_load();
     p.app_lock = false;
@@ -369,6 +482,20 @@ pub async fn reset() {
     p.lock_changes = false;
     prefs_save(&p);
     LOCKED.store(false, Ordering::SeqCst);
+    let _ = tokio::task::spawn_blocking(|| {
+        guard::mark_clear(crate::app_id());
+        guard::pepper_clear(crate::app_id());
+    })
+    .await;
+}
+
+/// The key leaves memory, overwritten first.
+fn drop_key() {
+    let mut k = KEY.lock().unwrap();
+    if let Some(key) = k.as_mut() {
+        guard::wipe(key);
+    }
+    *k = None;
 }
 
 // ---------- Locking and unlocking the app ----------
@@ -379,7 +506,7 @@ pub fn lock() {
         return;
     }
     LOCKED.store(true, Ordering::SeqCst);
-    *KEY.lock().unwrap() = None;
+    drop_key();
     LAST_CONFIRM.store(0, Ordering::SeqCst);
 }
 

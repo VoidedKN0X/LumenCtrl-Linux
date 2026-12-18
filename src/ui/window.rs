@@ -84,13 +84,14 @@ impl Window {
     }
 
     pub fn toast(&self, t: &str) {
-        let toast = adw::Toast::new(t);
+        // Plain text: a "&" or "<" in it isn't markup (the message stayed empty).
+        let toast = adw::Toast::builder().title(t).use_markup(false).build();
         toast.set_timeout(3);
         self.0.toasts.add_toast(toast);
     }
 
     pub fn toast_action(&self, t: &str, label: &str, on: impl Fn() + 'static) {
-        let toast = adw::Toast::builder().title(t).button_label(label).timeout(5).build();
+        let toast = adw::Toast::builder().title(t).use_markup(false).button_label(label).timeout(5).build();
         toast.connect_button_clicked(move |_| on());
         self.0.toasts.add_toast(toast);
     }

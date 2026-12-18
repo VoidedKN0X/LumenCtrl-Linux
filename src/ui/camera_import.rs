@@ -148,9 +148,11 @@ fn refresh_cameras(s: &Rc<Screen>) {
         s.connected.replace(None);
         s.photos.borrow_mut().clear();
         s.thumbs.borrow_mut().clear();
-    } else if let Some(c) = s.connected.borrow().clone() {
-        // The open camera was unplugged.
-        if !devices.iter().any(|d| d.label == c && d.is_mounted()) {
+    } else {
+        // The open camera was unplugged. (Read out of the cell first: the block writes to it, which
+        // crashed while it was still borrowed.)
+        let open = s.connected.borrow().clone();
+        if open.is_some_and(|c| !devices.iter().any(|d| d.label == c && d.is_mounted())) {
             s.cancel.borrow().store(true, Ordering::Relaxed);
             s.connected.replace(None);
             s.photos.borrow_mut().clear();

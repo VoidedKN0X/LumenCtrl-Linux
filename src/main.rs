@@ -52,12 +52,34 @@ pub fn app_id() -> &'static str {
 }
 
 fn main() -> glib::ExitCode {
+    data::guard::harden_process();
     let _ = rt::rt();
+    // The app lock's state in the keyring and in the app's files are brought in line, off the start
+    // path (it asks the keyring). A lock that was taken off by deleting a file comes back on.
+    std::thread::spawn(|| {
+        if data::lock::reconcile() {
+            gtk::glib::MainContext::default().invoke(|| {
+                match ui::window::Window::current() {
+                    Some(w) => w.show_lock(),
+                    None => data::lock::lock(),
+                }
+            });
+        }
+    });
     let _ = video::init();
     gio::resources_register_include!("lumenctrl.gresource").expect("bundled resources");
     // HANDLES_OPEN: "Open with" and a gallery's "Edit" hand files over as arguments.
     let app = adw::Application::builder().application_id(app_id()).flags(gio::ApplicationFlags::HANDLES_OPEN).build();
     app.connect_startup(|app| {
+        // The phone locks its screen or goes to sleep: LumenCtrl locks with it.
+        data::guard::on_screen_lock(|| {
+            if data::lock::enabled() {
+                match ui::window::Window::current() {
+                    Some(w) => w.show_lock(),
+                    None => data::lock::lock(),
+                }
+            }
+        });
         #[cfg(feature = "testhooks")]
         ui::soak::font("LUMENCTRL_TEST_FONT");
         if let Some(display) = gtk::gdk::Display::default() {
