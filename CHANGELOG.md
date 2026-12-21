@@ -1,0 +1,37 @@
+# Changelog
+
+What changed in each release of LumenCtrl for Linux, newest first. Every release on the [Releases page](https://github.com/VoidedKN0X/LumenCtrl-Linux/releases) has the same notes, with the download and its SHA-256.
+
+This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.LumenCtrl.metainfo.xml`), which is what GNOME Software shows.
+
+## v1.0.7 (2026-12-18)
+
+The app lock is harder to get around: the PIN is also tied to a secret in the phone's keyring, the lock stays on when its settings file is removed, the app locks when the phone's screen locks. PINs of 10 to 12 digits fit on the lock screen. Messages appear above the tab bar. No more crash when a camera is unplugged while its import page is open.
+
+## v1.0.6 (2026-12-16)
+
+In French the export sheet no longer cuts "Save to gallery" short (Share shows its icon alone when both do not fit), and the Offline badge stays on one line.
+
+## v1.0.5 (2026-12-16)
+
+Final review on a real phone: layout and text fixes (labels no longer cut off, in all four languages), lower idle CPU use where found, and screenshots for GNOME Software. Details in the commits.
+
+## v1.0.4 (2026-12-15)
+
+The bottom bars sit lower, 12 px above the bottom edge, matching every Ctrl app; lists moved along.
+
+## v1.0.3 (2026-12-15)
+
+Fixes from a security review and testing on a real phone: the app lock checks one PIN at a time (also for Enter on a keyboard), plus app-specific fixes listed in the commits.
+
+## v1.0.2 (2026-12-15)
+
+Full review: memory leaks fixed, lower idle battery use, smoother scrolling with the Android blur, text grows with the system text size, no keyboard popping up on page open, a "Run in the background" switch where the app can run in the background, translations and dates in your language, and many smaller look and stability fixes.
+
+## v1.0.1 (2026-12-14)
+
+The Ctrl Tonal look of the Android app: colours from one tone (colour from the system accent by default), floating tab bar, new cards, switches and top bars, new app icon, system fonts. See-through pill bars and filled rounded controls as in Android 0.12; the Dutch Import button fits the bar.
+
+## v1.0.0 (2026-12-13)
+
+First release.
