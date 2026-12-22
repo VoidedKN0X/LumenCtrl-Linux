@@ -611,5 +611,8 @@
 "Can't open the video": "Kan de video niet openen",
 "The video took too long to open": "Het openen van de video duurde te lang",
 "Can't play this video": "Kan deze video niet afspelen",
-"Not enough free space on the phone": "Niet genoeg vrije ruimte op de telefoon"
+"Not enough free space on the phone": "Niet genoeg vrije ruimte op de telefoon",
+"Up to {x} spots per photo": "Maximaal {x} vlekken per foto",
+"Up to {x} masks per photo": "Maximaal {x} maskers per foto",
+"Up to {x} AI masks per photo": "Maximaal {x} AI-maskers per foto"
 }

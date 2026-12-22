@@ -107,7 +107,12 @@ pub fn history(ed: &Editor) {
         let r = controls::hbox(14);
         r.set_margin_top(14);
         r.set_margin_bottom(14);
-        r.append(&controls::mono(&num, current));
+        let short = |text: &str, on: bool| {
+            let m = controls::mono(text, on);
+            m.set_wrap(false);
+            m
+        };
+        r.append(&short(&num, current));
         let l = gtk::Label::new(Some(label));
         l.set_xalign(0.0);
         l.set_hexpand(true);
@@ -117,7 +122,7 @@ pub fn history(ed: &Editor) {
         }
         r.append(&l);
         if current {
-            r.append(&controls::mono(t("Current"), true));
+            r.append(&short(t("Current"), true));
         }
         let lr = gtk::ListBoxRow::new();
         lr.set_child(Some(&r));

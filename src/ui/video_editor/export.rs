@@ -103,8 +103,9 @@ fn export_open(ed: &Ed, edge: u32, share: bool) {
 
 /// Exports videos (each with its saved edit) to Videos/Lumen, or shares them; with `reel`, all of
 /// them in one MP4, which also joins the library (LumenViewModel.exportVideos). Runs on a worker
-/// thread; `progress` gets the busy text and fraction (None when done), on the main thread, and
-/// the library's busy indicator follows too. Setting `cancel` stops the export.
+/// thread; `progress` gets the busy text and fraction (None when done), on the main thread. (Not
+/// the library's own indicator: it covers the whole window, the editor's Cancel button with it.)
+/// Setting `cancel` stops the export.
 pub fn export_videos(app: &App, ids: Vec<String>, max_edge: u32, share: bool, reel: bool, cancel: Arc<AtomicBool>, progress: impl Fn(Option<&str>, Option<f64>) + 'static) {
     let catalog = app.catalog();
     let (tx, rx) = async_channel::unbounded::<Msg>();
@@ -136,11 +137,9 @@ pub fn export_videos(app: &App, ids: Vec<String>, max_edge: u32, share: bool, re
                 Msg::Progress(text, frac) => {
                     let s = format!("{text} · {}%", (frac * 100.0) as i32);
                     progress(Some(&s), Some(frac as f64));
-                    app.busy(Some(&s));
                 }
                 Msg::Done(r) => {
                     progress(None, None);
-                    app.busy(None);
                     match r {
                         Ok((files, audio_dropped)) if !files.is_empty() => {
                             if share {

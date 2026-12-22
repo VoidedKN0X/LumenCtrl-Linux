@@ -474,7 +474,11 @@ impl Ed {
                 player.seek(p.video.trim_start_ms);
                 me.player.replace(Some(player));
             }
-            Err(e) => self.toast(&f("Can't play this video: {x}", &[("x", &crate::plain::cause(&e.to_string()))])),
+            Err(e) => {
+                let why = crate::plain::cause(&e.to_string());
+                // (The player itself may know no more than that.)
+                self.toast(&if why == t("Can't play this video") { why } else { f("Can't play this video: {x}", &[("x", &why)]) });
+            }
         }
         self.set_position(p.video.trim_start_ms);
         me.preview.set_params(&p);

@@ -269,6 +269,14 @@ pub fn open_from_env(app: &App) -> bool {
                         ed.add_ai_mask(kind, move |_, i| eprintln!("lumenctrl: AI mask {i} after {:?}", t0.elapsed()));
                     }
                 }
+                // A mask of every kind and a spot (their names in History); "masks:9" goes over the limit.
+                ("masks", n) => {
+                    use crate::model::params::MaskType::*;
+                    for i in 0..n.parse::<usize>().unwrap_or(4) {
+                        ed.add_mask([Linear, Radial, Luma, Color][i % 4]);
+                    }
+                }
+                ("spot", _) => ed.add_spot(0.4, 0.4, 0.05),
                 ("denoise", m) => ed.run_denoise(if m == "quality" { crate::ai::denoiser::Model::Quality } else { crate::ai::denoiser::Model::Fast }),
                 ("remove", _) => ed.remove_object(vec![vec![0.3, 0.85, 0.45, 0.85]], 0.05, move |_| eprintln!("lumenctrl: removal after {:?}", t0.elapsed())),
                 _ => {}

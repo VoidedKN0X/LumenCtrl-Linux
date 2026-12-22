@@ -31,5 +31,8 @@
 "Can't open the video": "Das Video kann nicht geöffnet werden",
 "The video took too long to open": "Das Öffnen des Videos hat zu lange gedauert",
 "Can't play this video": "Dieses Video kann nicht abgespielt werden",
-"Not enough free space on the phone": "Nicht genug freier Speicher auf dem Smartphone"
+"Not enough free space on the phone": "Nicht genug freier Speicher auf dem Smartphone",
+ "Up to {x} spots per photo": "Bis zu {x} Flecken pro Foto",
+ "Up to {x} masks per photo": "Bis zu {x} Masken pro Foto",
+ "Up to {x} AI masks per photo": "Bis zu {x} KI-Masken pro Foto"
 }
