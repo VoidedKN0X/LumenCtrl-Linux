@@ -597,5 +597,19 @@
 "The file or folder doesn't exist": "Het bestand of de map bestaat niet",
 "No permission to read or write there": "Geen toestemming om daar te lezen of te schrijven",
 "There's no space left": "Er is geen ruimte meer vrij",
-"The port is already in use": "De poort is al in gebruik"
+"The port is already in use": "De poort is al in gebruik",
+"Mask range": "Maskerbereik",
+"Mask hue": "Kleurtoon masker",
+"Mask feather": "Doezelen masker",
+"Spot size": "Grootte plek",
+"Spot feather": "Doezelen plek",
+"Spot opacity": "Dekking plek",
+"The video couldn't be read any further": "De video kon niet verder worden gelezen",
+"Can't start the video encoder": "Kan de video-encoder niet starten",
+"The video encoder stopped": "De video-encoder is gestopt",
+"The video encoder didn't finish": "De video-encoder is niet klaar geraakt",
+"Can't open the video": "Kan de video niet openen",
+"The video took too long to open": "Het openen van de video duurde te lang",
+"Can't play this video": "Kan deze video niet afspelen",
+"Not enough free space on the phone": "Niet genoeg vrije ruimte op de telefoon"
 }

@@ -213,7 +213,7 @@ fn copy_limited(input: &mut dyn Read, target: &Path, budget: i64) -> io::Result<
         }
         total += n as i64;
         if total > budget {
-            return Err(io::Error::other("Not enough free space on the phone"));
+            return Err(io::Error::other(crate::i18n::t("Not enough free space on the phone")));
         }
         out.write_all(&buf[..n])?;
     }

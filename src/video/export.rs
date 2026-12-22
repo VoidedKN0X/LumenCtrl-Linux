@@ -322,7 +322,7 @@ impl ClipDecoder {
                     return Err(e);
                 }
                 if start.elapsed() > super::STALL {
-                    return Err("Video decoder stalled".into());
+                    return Err(crate::i18n::t("The video couldn't be read any further").into());
                 }
                 continue;
             };
@@ -396,14 +396,14 @@ impl Muxer {
                 let _ = pipeline.remove_many([asrc.upcast_ref(), &aq]);
             }
         }
-        pipeline.set_state(gst::State::Playing).map_err(|_| bus_error(&pipeline).unwrap_or_else(|| "Can't start the video encoder".into()))?;
+        pipeline.set_state(gst::State::Playing).map_err(|_| bus_error(&pipeline).unwrap_or_else(|| crate::i18n::t("Can't start the video encoder").into()))?;
         Ok(Muxer { pipeline, vsrc, has_audio })
     }
 
     fn push_video(&self, px: Vec<u8>, pts_us: i64) -> Result<(), String> {
         let mut buf = gst::Buffer::from_mut_slice(px);
         buf.get_mut().unwrap().set_pts(us(pts_us));
-        self.vsrc.push_buffer(buf).map_err(|_| bus_error(&self.pipeline).unwrap_or_else(|| "Video encoder stopped".into()))?;
+        self.vsrc.push_buffer(buf).map_err(|_| bus_error(&self.pipeline).unwrap_or_else(|| crate::i18n::t("The video encoder stopped").into()))?;
         Ok(())
     }
 
@@ -413,7 +413,7 @@ impl Muxer {
         let t0 = std::time::Instant::now();
         let r = loop {
             if t0.elapsed() > super::STALL * 3 {
-                break Err("Video encoder did not finish".to_string());
+                break Err(crate::i18n::t("The video encoder didn't finish").to_string());
             }
             if cancel.load(Ordering::Relaxed) {
                 break Err("cancelled".to_string());

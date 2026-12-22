@@ -17,5 +17,19 @@
  "Saved {x} video(s) to Videos/Lumen": "{x} vidéo(s) enregistrée(s) dans Videos/Lumen",
  "System": "Système",
  "The bundled AI models": "Les modèles d'IA intégrés",
- "Use a USB-C cable or an OTG adapter, switch the camera on, and set its USB mode to PTP, MTP or \"PC connection\". ": "Utilisez un câble USB-C ou un adaptateur OTG, allumez l'appareil photo et réglez son mode USB sur PTP, MTP ou « Connexion PC ». "
+ "Use a USB-C cable or an OTG adapter, switch the camera on, and set its USB mode to PTP, MTP or \"PC connection\". ": "Utilisez un câble USB-C ou un adaptateur OTG, allumez l'appareil photo et réglez son mode USB sur PTP, MTP ou « Connexion PC ». ",
+"Mask range": "Plage du masque",
+"Mask hue": "Nuance du masque",
+"Mask feather": "Contour du masque",
+"Spot size": "Taille du point",
+"Spot feather": "Contour du point",
+"Spot opacity": "Opacité du point",
+"The video couldn't be read any further": "La vidéo n'a pas pu être lue plus loin",
+"Can't start the video encoder": "Impossible de démarrer l'encodeur vidéo",
+"The video encoder stopped": "L'encodeur vidéo s'est arrêté",
+"The video encoder didn't finish": "L'encodeur vidéo n'a pas terminé",
+"Can't open the video": "Impossible d'ouvrir la vidéo",
+"The video took too long to open": "L'ouverture de la vidéo a pris trop de temps",
+"Can't play this video": "Impossible de lire cette vidéo",
+"Not enough free space on the phone": "Pas assez d'espace libre sur le téléphone"
 }

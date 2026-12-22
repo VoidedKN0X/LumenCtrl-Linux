@@ -597,5 +597,19 @@
 "The file or folder doesn't exist": "Le fichier ou le dossier n'existe pas",
 "No permission to read or write there": "Pas d'autorisation de lire ou d'écrire à cet endroit",
 "There's no space left": "Il n'y a plus d'espace libre",
-"The port is already in use": "Le port est déjà utilisé"
+"The port is already in use": "Le port est déjà utilisé",
+"Mask range": "Plage du masque",
+"Mask hue": "Nuance du masque",
+"Mask feather": "Contour du masque",
+"Spot size": "Taille du point",
+"Spot feather": "Contour du point",
+"Spot opacity": "Opacité du point",
+"The video couldn't be read any further": "La vidéo n'a pas pu être lue plus loin",
+"Can't start the video encoder": "Impossible de démarrer l'encodeur vidéo",
+"The video encoder stopped": "L'encodeur vidéo s'est arrêté",
+"The video encoder didn't finish": "L'encodeur vidéo n'a pas terminé",
+"Can't open the video": "Impossible d'ouvrir la vidéo",
+"The video took too long to open": "L'ouverture de la vidéo a pris trop de temps",
+"Can't play this video": "Impossible de lire cette vidéo",
+"Not enough free space on the phone": "Pas assez d'espace libre sur le téléphone"
 }

@@ -123,7 +123,7 @@ impl Player {
         if let Some(s) = audio_sink {
             video.set_property("audio-sink", audio_sink_element(s)?);
         }
-        video.set_state(gst::State::Paused).map_err(|_| "Can't play this video".to_string())?;
+        video.set_state(gst::State::Paused).map_err(|_| crate::i18n::t("Can't play this video").to_string())?;
 
         let inner = Rc::new(RefCell::new(Inner {
             path: path.to_path_buf(),

@@ -183,12 +183,12 @@ pub(crate) fn bus_error(pipeline: &gst::Pipeline) -> Option<String> {
 
 /// Takes the pipeline to PAUSED and waits for it to preroll.
 pub(crate) fn preroll(pipeline: &gst::Pipeline) -> Result<(), String> {
-    pipeline.set_state(gst::State::Paused).map_err(|_| bus_error(pipeline).unwrap_or_else(|| "Can't open the video".into()))?;
+    pipeline.set_state(gst::State::Paused).map_err(|_| bus_error(pipeline).unwrap_or_else(|| crate::i18n::t("Can't open the video").into()))?;
     let (res, _, _) = pipeline.state(gst::ClockTime::from_seconds(20));
     match res {
-        Ok(gst::StateChangeSuccess::Async) => Err("Timed out opening the video".into()),
+        Ok(gst::StateChangeSuccess::Async) => Err(crate::i18n::t("The video took too long to open").into()),
         Ok(_) => Ok(()),
-        Err(_) => Err(bus_error(pipeline).unwrap_or_else(|| "Can't open the video".into())),
+        Err(_) => Err(bus_error(pipeline).unwrap_or_else(|| crate::i18n::t("Can't open the video").into())),
     }
 }
 

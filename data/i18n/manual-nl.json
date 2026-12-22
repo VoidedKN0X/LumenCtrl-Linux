@@ -17,5 +17,19 @@
  "Saved {x} video(s) to Videos/Lumen": "{x} video('s) opgeslagen in Videos/Lumen",
  "System": "Systeem",
  "The bundled AI models": "De meegeleverde AI-modellen",
- "Use a USB-C cable or an OTG adapter, switch the camera on, and set its USB mode to PTP, MTP or \"PC connection\". ": "Gebruik een USB-C-kabel of een OTG-adapter, zet de camera aan en zet de USB-modus op PTP, MTP of \"pc-verbinding\". "
+ "Use a USB-C cable or an OTG adapter, switch the camera on, and set its USB mode to PTP, MTP or \"PC connection\". ": "Gebruik een USB-C-kabel of een OTG-adapter, zet de camera aan en zet de USB-modus op PTP, MTP of \"pc-verbinding\". ",
+"Mask range": "Maskerbereik",
+"Mask hue": "Kleurtoon masker",
+"Mask feather": "Doezelen masker",
+"Spot size": "Grootte plek",
+"Spot feather": "Doezelen plek",
+"Spot opacity": "Dekking plek",
+"The video couldn't be read any further": "De video kon niet verder worden gelezen",
+"Can't start the video encoder": "Kan de video-encoder niet starten",
+"The video encoder stopped": "De video-encoder is gestopt",
+"The video encoder didn't finish": "De video-encoder is niet klaar geraakt",
+"Can't open the video": "Kan de video niet openen",
+"The video took too long to open": "Het openen van de video duurde te lang",
+"Can't play this video": "Kan deze video niet afspelen",
+"Not enough free space on the phone": "Niet genoeg vrije ruimte op de telefoon"
 }
