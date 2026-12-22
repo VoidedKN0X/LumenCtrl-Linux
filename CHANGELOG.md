@@ -4,6 +4,10 @@ What changed in each release of LumenCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.LumenCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.10 (2026-12-22)
+
+When something goes wrong with a file or the system, LumenCtrl says so in plain words in every language, without technical error numbers.
+
 ## v1.0.9 (2026-12-22)
 
 The settings backup now also keeps your choice of video frame rate (30 fps or same as source), and shows it among the changes before you import a file.

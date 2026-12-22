@@ -1,6 +1,6 @@
 [package]
 name = "lumenctrl"
-version = "1.0.9"
+version = "1.0.10"
 edition = "2024"
 license = "GPL-3.0-only"
 description = "LumenCtrl for Linux phones: a private, offline photo and video editor (GTK4/libadwaita)"
