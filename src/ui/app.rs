@@ -618,7 +618,7 @@ impl App {
                 match r {
                     Ok(files) if share => me.share(files),
                     Ok(_) => me.toast(&f("Saved {x} to Pictures/Lumen", &[("x", &n)])),
-                    Err(e) => me.toast(&f("Export failed: {x}", &[("x", &e)])),
+                    Err(e) => me.toast(&f("Export failed: {x}", &[("x", &crate::plain::cause(&e))])),
                 }
             },
         );
@@ -701,7 +701,7 @@ impl App {
                         }
                         me.toast(&videos_folder(s));
                     }
-                    Err(e) => me.toast(&f("Video export failed: {x}", &[("x", &e)])),
+                    Err(e) => me.toast(&f("Video export failed: {x}", &[("x", &crate::plain::cause(&e.to_string()))])),
                 }
             },
         );
@@ -756,7 +756,7 @@ impl App {
                         me.clear_selection();
                         me.toast(t("HDR photo added to your library"));
                     }
-                    Err(e) => me.toast(&f("HDR merge failed: {x}", &[("x", &e)])),
+                    Err(e) => me.toast(&f("HDR merge failed: {x}", &[("x", &crate::plain::cause(&e.to_string()))])),
                 }
                 me.refresh();
             },
@@ -779,7 +779,7 @@ impl App {
                 me.busy(None);
                 match r {
                     Ok(()) => me.toast(t("Collage saved to Pictures/Lumen and your library")),
-                    Err(e) => me.toast(&f("Couldn't save collage: {x}", &[("x", &e)])),
+                    Err(e) => me.toast(&f("Couldn't save collage: {x}", &[("x", &crate::plain::cause(&e.to_string()))])),
                 }
                 me.refresh();
             },
@@ -801,7 +801,7 @@ impl App {
                 me.busy(None);
                 match r {
                     Ok(()) => me.toast(t("Library exported")),
-                    Err(e) => me.toast(&f("Library export failed: {x}", &[("x", &e)])),
+                    Err(e) => me.toast(&f("Library export failed: {x}", &[("x", &crate::plain::cause(&e.to_string()))])),
                 }
             },
         );
@@ -818,7 +818,7 @@ impl App {
                 match r {
                     Ok(s) => then(s),
                     Err(crate::data::archive::ArchiveError::NotALibrary) => me.toast(t("That isn't a LumenCtrl library file")),
-                    Err(e) => me.toast(&f("Couldn't read the file: {x}", &[("x", &e)])),
+                    Err(e) => me.toast(&f("Couldn't read the file: {x}", &[("x", &crate::plain::cause(&e.to_string()))])),
                 }
             },
         );
@@ -838,7 +838,7 @@ impl App {
                         &[("x", &r.photos), ("y", &r.albums), ("z", &r.presets), ("w", &r.luts)],
                     )),
                     Err(crate::data::archive::ArchiveError::NotALibrary) => me.toast(t("That isn't a LumenCtrl library file")),
-                    Err(e) => me.toast(&f("Library import failed, nothing was added: {x}", &[("x", &e)])),
+                    Err(e) => me.toast(&f("Library import failed, nothing was added: {x}", &[("x", &crate::plain::cause(&e.to_string()))])),
                 }
                 me.0.user_presets.replace(crate::data::user_presets::UserPresets::default().load());
                 me.0.thumb_version.set(me.0.thumb_version.get() + 1);

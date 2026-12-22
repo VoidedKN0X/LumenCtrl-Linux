@@ -474,7 +474,7 @@ impl Ed {
                 player.seek(p.video.trim_start_ms);
                 me.player.replace(Some(player));
             }
-            Err(e) => self.toast(&f("Can't play this video: {x}", &[("x", &e)])),
+            Err(e) => self.toast(&f("Can't play this video: {x}", &[("x", &crate::plain::cause(&e.to_string()))])),
         }
         self.set_position(p.video.trim_start_ms);
         me.preview.set_params(&p);
@@ -803,7 +803,7 @@ impl Ed {
             let res = rx.recv().await.unwrap_or_else(|_| Err("cancelled".into()));
             let Some(ed) = w.up() else {
                 if let Err(e) = res {
-                    app.toast(&f("Couldn't add the music: {x}", &[("x", &e)]));
+                    app.toast(&f("Couldn't add the music: {x}", &[("x", &crate::plain::cause(&e))]));
                 }
                 return;
             };
@@ -815,7 +815,7 @@ impl Ed {
                     p.video.music_name = Some(name);
                     p
                 }),
-                Err(e) => ed.toast(&f("Couldn't add the music: {x}", &[("x", &e)])),
+                Err(e) => ed.toast(&f("Couldn't add the music: {x}", &[("x", &crate::plain::cause(&e))])),
             }
         });
     }

@@ -418,7 +418,7 @@ fn export_settings(app: &App) {
         let json = a.settings().to_file_json();
         match std::fs::write(&path, json) {
             Ok(()) => a.toast(t("Settings exported")),
-            Err(e) => a.toast(&f("Couldn't export the settings: {x}", &[("x", &e)])),
+            Err(e) => a.toast(&f("Couldn't export the settings: {x}", &[("x", &crate::plain::cause(&e.to_string()))])),
         }
     });
 }

@@ -27,6 +27,7 @@ macro_rules! unhook {
     }};
 }
 
+mod plain;
 mod ai;
 mod data;
 mod edit;

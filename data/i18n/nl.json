@@ -588,5 +588,14 @@
 "{x} removed": "{x} verwijderd",
 "{x} spots": "{x} plekken",
 "{x} total · {y} edited": "{x} in totaal · {y} bewerkt",
-"© Your name": "© Je naam"
+"© Your name": "© Je naam",
+"No network connection": "Geen netwerkverbinding",
+"The server refused the connection": "De server weigerde de verbinding",
+"The server didn't answer": "De server antwoordde niet",
+"The connection was interrupted": "De verbinding werd onderbroken",
+"The server's name wasn't found": "De naam van de server werd niet gevonden",
+"The file or folder doesn't exist": "Het bestand of de map bestaat niet",
+"No permission to read or write there": "Geen toestemming om daar te lezen of te schrijven",
+"There's no space left": "Er is geen ruimte meer vrij",
+"The port is already in use": "De poort is al in gebruik"
 }

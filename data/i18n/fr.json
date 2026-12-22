@@ -588,5 +588,14 @@
 "{x} removed": "{x} supprimé(s)",
 "{x} spots": "{x} points",
 "{x} total · {y} edited": "{x} au total · {y} retouchées",
-"© Your name": "© Votre nom"
+"© Your name": "© Votre nom",
+"No network connection": "Pas de connexion réseau",
+"The server refused the connection": "Le serveur a refusé la connexion",
+"The server didn't answer": "Le serveur n'a pas répondu",
+"The connection was interrupted": "La connexion a été interrompue",
+"The server's name wasn't found": "Le nom du serveur est introuvable",
+"The file or folder doesn't exist": "Le fichier ou le dossier n'existe pas",
+"No permission to read or write there": "Pas d'autorisation de lire ou d'écrire à cet endroit",
+"There's no space left": "Il n'y a plus d'espace libre",
+"The port is already in use": "Le port est déjà utilisé"
 }
