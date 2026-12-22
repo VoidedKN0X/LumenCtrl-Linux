@@ -197,6 +197,9 @@ pub struct Incoming {
     pub hide_in_recents: bool,
     pub accent: usize,
     pub export: ExportOptions,
+    /// Video export at the clip's own frame rate. None: the file doesn't say (written before the
+    /// choice existed, or by the Android app), so the choice stays as it is.
+    pub video_keep_fps: Option<bool>,
 }
 
 /// One setting that an import would change: its name, the value now and the value from the file.
@@ -339,6 +342,7 @@ impl Settings {
                 "metadata": e.metadata.as_str(), "watermark": e.watermark.clone().unwrap_or_default(),
                 "embedEditRecord": e.embed_edit_record, "hdr": e.hdr,
             },
+            "videoKeepFps": self.video_keep_fps,
         });
         serde_json::to_string_pretty(&o).unwrap_or_default()
     }
@@ -346,7 +350,7 @@ impl Settings {
     /// What these settings are now, in the shape of a file (to see whether a file changes anything).
     #[cfg_attr(not(test), allow(dead_code))]
     pub fn current(&self) -> Incoming {
-        Incoming { hide_in_screenshots: self.hide_in_screenshots, hide_in_recents: self.hide_in_recents, accent: self.accent, export: self.export.clone() }
+        Incoming { hide_in_screenshots: self.hide_in_screenshots, hide_in_recents: self.hide_in_recents, accent: self.accent, export: self.export.clone(), video_keep_fps: Some(self.video_keep_fps) }
     }
 
     /// A settings file can only make privacy stricter, never weaker: "Hide in screenshots" and
@@ -358,6 +362,7 @@ impl Settings {
             hide_in_recents: import_rules::keep_on(self.hide_in_recents, i.hide_in_recents),
             accent: i.accent,
             export: ExportOptions { metadata: import_rules::stricter_of(&self.export.metadata, &i.export.metadata, &METADATA_STRICTNESS), ..i.export.clone() },
+            video_keep_fps: i.video_keep_fps,
         }
     }
 
@@ -382,6 +387,8 @@ impl Settings {
         add("Watermark", e.watermark.clone().unwrap_or_else(|| on_off(false)), n.watermark.clone().unwrap_or_else(|| on_off(false)));
         add("Embed edit record", on_off(e.embed_edit_record), on_off(n.embed_edit_record));
         add("Ultra HDR", on_off(e.hdr), on_off(n.hdr));
+        let fps = |keep: bool| t(if keep { "Same as source" } else { "30 fps" }).to_string();
+        add("Video frame rate", fps(self.video_keep_fps), fps(i.video_keep_fps.unwrap_or(self.video_keep_fps)));
         out
     }
 
@@ -392,6 +399,9 @@ impl Settings {
         self.hide_in_recents = i.hide_in_recents;
         self.accent = i.accent.min(ACCENTS.len() - 1);
         self.export = i.export;
+        if let Some(keep) = i.video_keep_fps {
+            self.video_keep_fps = keep;
+        }
         self.save();
     }
 }
@@ -420,12 +430,39 @@ pub fn parse_file(text: &str, accents: usize) -> Result<Incoming, String> {
         hide_in_recents: boolean(&o, "hideInRecents", false),
         accent: if accent >= 0 && (accent as usize) < accents { accent as usize } else { 0 },
         export,
+        video_keep_fps: o.get("videoKeepFps").and_then(Value::as_bool),
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_frame_rate_choice_travels_in_the_settings_file() {
+        let p = temp("fps");
+        let mut s = Settings::load_from(&p);
+        assert!(!s.video_keep_fps);
+        // A file written with the choice on turns it on, and says so beforehand.
+        let mut on = Settings::load_from(&temp("fps-on"));
+        on.video_keep_fps = true;
+        let file = on.to_file_json();
+        assert!(file.contains("\"videoKeepFps\": true"));
+        let raw = parse_file(&file, ACCENTS.len()).unwrap();
+        assert_eq!(raw.video_keep_fps, Some(true));
+        let changes = s.changes_from(&raw);
+        assert!(changes.iter().any(|c| c.from == "30 fps" && c.to == "Same as source"), "{changes:?}");
+        s.apply(&raw);
+        assert!(s.video_keep_fps);
+        assert!(Settings::load_from(&p).video_keep_fps);
+        // A file that doesn't say (an older one, or Android's) changes nothing about it.
+        let old = file.replace("\"videoKeepFps\": true", "\"x\": 0");
+        let raw = parse_file(&old, ACCENTS.len()).unwrap();
+        assert_eq!(raw.video_keep_fps, None);
+        assert!(s.changes_from(&raw).iter().all(|c| c.to != "30 fps"));
+        s.apply(&raw);
+        assert!(s.video_keep_fps);
+    }
 
     fn temp(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("lumen-settings-test-{}-{name}", std::process::id()));
@@ -478,7 +515,7 @@ mod tests {
         let mut s = Settings::load_from(&p);
         s.update_hide_in_screenshots(true);
         s.update_export(ExportOptions { metadata: MetadataMode::NoLocation, ..Default::default() });
-        let raw = Incoming { hide_in_screenshots: false, hide_in_recents: true, accent: 1, export: ExportOptions { metadata: MetadataMode::All, quality: 70, ..Default::default() } };
+        let raw = Incoming { hide_in_screenshots: false, hide_in_recents: true, accent: 1, export: ExportOptions { metadata: MetadataMode::All, quality: 70, ..Default::default() }, video_keep_fps: None };
         let st = s.stricter(&raw);
         assert!(st.hide_in_screenshots);
         assert!(st.hide_in_recents);
