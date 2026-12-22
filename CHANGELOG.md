@@ -4,6 +4,10 @@ What changed in each release of LumenCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.LumenCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.8 (2026-12-22)
+
+Video export can keep the clip's own frame rate (up to 60 frames a second) instead of 30: choose "Same as source" in the export sheet. Messages at the bottom now sit above the bar and its Import button instead of covering them, and wrap. In German the video export sheet no longer runs off the screen.
+
 ## v1.0.7 (2026-12-18)
 
 The app lock is harder to get around: the PIN is also tied to a secret in the phone's keyring, the lock stays on when its settings file is removed, the app locks when the phone's screen locks. PINs of 10 to 12 digits fit on the lock screen. Messages appear above the tab bar. No more crash when a camera is unplugged while its import page is open.
