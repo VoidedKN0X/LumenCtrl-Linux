@@ -4,6 +4,10 @@ What changed in each release of LumenCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.LumenCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.11 (2026-12-22)
+
+Cancel works again while a video is being exported, a video that can't be played or takes long says so in the right words, and the names of the steps in the history and the limits on masks and spots are translated.
+
 ## v1.0.10 (2026-12-22)
 
 When something goes wrong with a file or the system, LumenCtrl says so in plain words in every language, without technical error numbers.
