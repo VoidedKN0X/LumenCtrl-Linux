@@ -4,6 +4,10 @@ What changed in each release of LumenCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.LumenCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.9 (2026-12-22)
+
+The settings backup now also keeps your choice of video frame rate (30 fps or same as source), and shows it among the changes before you import a file.
+
 ## v1.0.8 (2026-12-22)
 
 Video export can keep the clip's own frame rate (up to 60 frames a second) instead of 30: choose "Same as source" in the export sheet. Messages at the bottom now sit above the bar and its Import button instead of covering them, and wrap. In German the video export sheet no longer runs off the screen.
