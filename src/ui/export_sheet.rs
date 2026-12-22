@@ -233,7 +233,9 @@ pub fn video_sheet(app: &App, title: &str, on: impl Fn(u32, bool) + 'static) {
         buttons.borrow_mut().push((e, b));
     }
     content.append(&row);
-    content.append(&label(t("H.264 MP4, 30 fps. Edits, trim and speed are applied; original audio is copied when the speed is normal."), &["dim-label"]));
+    content.append(&mono(t("Frame rate")));
+    content.append(&fps_row(app));
+    content.append(&label(t("H.264 MP4. Edits, trim and speed are applied; original audio is copied when the speed is normal."), &["dim-label"]));
     let save = button(t("Save to gallery"), Some("folder-download-symbolic"), |_| {});
     save.add_css_class("suggested-action");
     save.add_css_class("pill");
@@ -287,4 +289,30 @@ mod tests {
             assert!(crate::media::encode::ExportFormat::from_key(f.as_str()).is_some(), "{f:?}");
         }
     }
+}
+
+/// "30 fps" or "Same as source" for video exports (both video sheets); the choice is remembered.
+/// Same as source: what the clip was filmed at, up to 60 frames a second (larger files).
+pub fn fps_row(app: &App) -> gtk::Box {
+    let keep = app.settings().video_keep_fps;
+    crate::video::export::KEEP_SOURCE_FPS.store(keep, std::sync::atomic::Ordering::Relaxed);
+    let row = hbox(6);
+    let buttons: Rc<RefCell<Vec<(bool, gtk::Button)>>> = Rc::new(RefCell::new(vec![]));
+    for (name, k) in [(t("30 fps"), false), (t("Same as source"), true)] {
+        let (a, bs) = (app.clone(), buttons.clone());
+        let b = chip(name, k == keep, None, move || {
+            a.update_settings(|s| s.video_keep_fps = k);
+            crate::video::export::KEEP_SOURCE_FPS.store(k, std::sync::atomic::Ordering::Relaxed);
+            for (x, b) in bs.borrow().iter() {
+                if *x == k {
+                    b.add_css_class("lumen-chip-on");
+                } else {
+                    b.remove_css_class("lumen-chip-on");
+                }
+            }
+        });
+        row.append(&b);
+        buttons.borrow_mut().push((k, b));
+    }
+    row
 }

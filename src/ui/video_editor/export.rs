@@ -51,7 +51,9 @@ pub fn sheet(ed: &Ed) {
         });
     }
     content.append(&chips);
-    let note = gtk::Label::new(Some(t("H.264 MP4, 30 fps. Edits, trim and speed are applied; original audio is copied when the speed is normal.")));
+    content.append(&mono(t("Frame rate")));
+    content.append(&crate::ui::export_sheet::fps_row(&ed.0.app));
+    let note = gtk::Label::new(Some(t("H.264 MP4. Edits, trim and speed are applied; original audio is copied when the speed is normal.")));
     note.set_wrap(true);
     // A narrow natural width, so the sheet's height counts the wrapped lines.
     note.set_max_width_chars(40);
@@ -61,7 +63,8 @@ pub fn sheet(ed: &Ed) {
     content.append(&note);
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     content.append(&row);
-    content.append(&mono(t("Rendered on this device · nothing is uploaded")));
+    // Wraps: in German this line alone was wider than the phone and pushed the sheet off the screen.
+    content.append(&super::controls::mono_wrap(t("Rendered on this device · nothing is uploaded")));
     // CtrlSheet: short enough to need no scrolling, so the dialog takes the content's height.
     let tv = adw::ToolbarView::new();
     let hb = adw::HeaderBar::new();

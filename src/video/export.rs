@@ -26,6 +26,20 @@ use crate::render::program::{DrawOptions, upload_texture};
 
 /// Output frame rate (the export sheet: "H.264 MP4 · 30 fps").
 pub const FPS: i32 = 30;
+
+/// "Keep the source frame rate" (the export sheets' choice; Settings::video_keep_fps).
+pub static KEEP_SOURCE_FPS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The output frame rate: 30, or with `keep` what the fastest clip shows per second at its speed
+/// (a 60 fps clip stays 60, at half speed 30; faster than normal never needs more than the source
+/// has), from 24 up to 60. Below 24 the usual 30 is kept.
+pub fn out_fps(clips: &[(f64, f64)], keep: bool) -> i32 {
+    if !keep {
+        return FPS;
+    }
+    let top = clips.iter().map(|(fps, speed)| fps * speed.min(1.0)).filter(|f| f.is_finite()).fold(0.0, f64::max);
+    if top < 23.5 { FPS } else { (top.round() as i32).min(60) }
+}
 /// Silence between the clips of a reel, in µs (one frame).
 pub const GAP_US: i64 = 33_333;
 /// The export sheet's choices: 720p, 1080p, 4K (long edge).
@@ -72,8 +86,8 @@ pub fn output_size(first: &Clip, max_edge: u32) -> (u32, u32) {
 }
 
 /// The encoder's bit rate (Android: at least 4 Mbit/s, 0.13 bit per pixel per frame at 30 fps).
-pub fn bitrate(ow: u32, oh: u32) -> u32 {
-    4_000_000u32.max((ow as f64 * oh as f64 * 30.0 * 0.13) as u32)
+pub fn bitrate(ow: u32, oh: u32, fps: i32) -> u32 {
+    4_000_000u32.max((ow as f64 * oh as f64 * fps as f64 * 0.13) as u32)
 }
 
 /// Renders `clips` into an MP4 at `out`. Returns Ok(false) when the audio had to be left out
@@ -119,7 +133,9 @@ fn export_inner(clips: &[Clip], out: &Path, max_edge: u32, progress: &dyn Fn(f32
     }
     let total_us = clips.iter().map(|c| c.out_us()).sum::<i64>().max(1);
 
-    let mux = Muxer::new(out, ow, oh, audio.as_ref())?;
+    let rates: Vec<(f64, f64)> = clips.iter().map(|c| (c.info.fps as f64, c.params.video.speed as f64)).collect();
+    let fps = out_fps(&rates, KEEP_SOURCE_FPS.load(Ordering::Relaxed));
+    let mux = Muxer::new(out, ow, oh, fps, audio.as_ref())?;
     let audio_kept = mux.has_audio;
     let mut offset_us = 0i64;
     let mut last_slot = -1i64;
@@ -136,8 +152,8 @@ fn export_inner(clips: &[Clip], out: &Path, max_edge: u32, progress: &dyn Fn(f32
                 continue;
             }
             let out_pts = offset_us + ((pts - start_us) as f64 / speed) as i64;
-            // 30 fps out: a frame that lands in the same 1/30 s slot as the previous one is never shown.
-            let slot = out_pts * FPS as i64 / 1_000_000;
+            // A frame that lands in the same output slot (1/30 s, or the kept rate's) as the previous one is never shown.
+            let slot = out_pts * fps as i64 / 1_000_000;
             if slot <= last_slot {
                 continue;
             }
@@ -333,7 +349,7 @@ struct Muxer {
 }
 
 impl Muxer {
-    fn new(out: &Path, ow: u32, oh: u32, audio: Option<&Encoded>) -> Result<Muxer, String> {
+    fn new(out: &Path, ow: u32, oh: u32, fps: i32, audio: Option<&Encoded>) -> Result<Muxer, String> {
         let pipeline = gst::Pipeline::new();
         let vcaps = gst::Caps::builder("video/x-raw")
             .field("format", "RGBA")
@@ -345,10 +361,10 @@ impl Muxer {
         let frame_bytes = ow as u64 * oh as u64 * 4;
         let vsrc = gst_app::AppSrc::builder().caps(&vcaps).format(gst::Format::Time).block(true).max_bytes(frame_bytes * 3).build();
         let rate = make("videorate")?;
-        let rate_caps = gst::ElementFactory::make("capsfilter").property("caps", gst::Caps::builder("video/x-raw").field("framerate", gst::Fraction::new(FPS, 1)).build()).build().map_err(|e| e.to_string())?;
+        let rate_caps = gst::ElementFactory::make("capsfilter").property("caps", gst::Caps::builder("video/x-raw").field("framerate", gst::Fraction::new(fps, 1)).build()).build().map_err(|e| e.to_string())?;
         let conv = super::make_first(&["videoconvertscale", "videoconvert"])?;
         let yuv = gst::ElementFactory::make("capsfilter").property("caps", gst::Caps::builder("video/x-raw").field("format", "I420").build()).build().map_err(|e| e.to_string())?;
-        let (enc, h264) = video_encoder(ow, oh)?;
+        let (enc, h264) = video_encoder(ow, oh, fps)?;
         let queue = make("queue")?;
         let mux = make("mp4mux")?;
         let file = gst::ElementFactory::make("filesink").property("location", out.to_string_lossy().as_ref()).build().map_err(|e| e.to_string())?;
@@ -422,24 +438,24 @@ impl Drop for Muxer {
 
 /// The first available encoder, set up for Android's bit rate and a key frame every second.
 /// Returns it and whether it makes H.264.
-fn video_encoder(ow: u32, oh: u32) -> Result<(gst::Element, bool), String> {
-    let br = bitrate(ow, oh);
+fn video_encoder(ow: u32, oh: u32, fps: i32) -> Result<(gst::Element, bool), String> {
+    let br = bitrate(ow, oh, fps);
     let name = VIDEO_ENCODERS.iter().find(|n| has_element(n)).ok_or("No video encoder (x264enc or openh264enc) is installed")?;
     let enc = make(name)?;
     match *name {
         "x264enc" => {
             set_opt(&enc, "bitrate", &(br / 1000).to_string());
             set_opt(&enc, "speed-preset", "veryfast");
-            set_opt(&enc, "key-int-max", &FPS.to_string());
+            set_opt(&enc, "key-int-max", &fps.to_string());
         }
         "openh264enc" => {
             set_opt(&enc, "rate-control", "bitrate");
             set_opt(&enc, "bitrate", &br.to_string());
-            set_opt(&enc, "gop-size", &FPS.to_string());
+            set_opt(&enc, "gop-size", &fps.to_string());
         }
         _ => {
             set_opt(&enc, "bitrate", &br.to_string());
-            set_opt(&enc, "gop-size", &FPS.to_string());
+            set_opt(&enc, "gop-size", &fps.to_string());
         }
     }
     Ok((enc, *name != "avenc_mpeg4"))
@@ -467,8 +483,30 @@ mod tests {
         let c = Clip { file: "x".into(), params: p, info };
         // Android's rule: the cropped 960 x 1080 shape at the work size's long edge (1280), to multiples of 16.
         assert_eq!(output_size(&c, 1280), (1136, 1280));
-        assert_eq!(bitrate(1280, 720), 4_000_000);
-        assert_eq!(bitrate(3840, 2160), 32_348_160);
+        assert_eq!(bitrate(1280, 720, 30), 4_000_000);
+        assert_eq!(bitrate(3840, 2160, 30), 32_348_160);
+        assert_eq!(bitrate(1920, 1080, 60), 16_174_080);
+    }
+
+    /// The frame rate of the output file for the export sheets' two choices.
+    #[test]
+    fn frame_rate_choice() {
+        // The usual 30, whatever the clips are.
+        assert_eq!(out_fps(&[(60.0, 1.0), (24.0, 1.0)], false), 30);
+        // Kept: the camera's 59.94 is 60, film stays 24 or 25, a reel takes its fastest clip.
+        assert_eq!(out_fps(&[(59.94, 1.0)], true), 60);
+        assert_eq!(out_fps(&[(23.976, 1.0)], true), 24);
+        assert_eq!(out_fps(&[(25.0, 1.0)], true), 25);
+        assert_eq!(out_fps(&[(25.0, 1.0), (50.0, 1.0), (30.0, 1.0)], true), 50);
+        // Slow motion shows fewer of the source's frames a second; faster needs no more than it has.
+        assert_eq!(out_fps(&[(60.0, 0.5)], true), 30);
+        assert_eq!(out_fps(&[(30.0, 2.0)], true), 30);
+        // Never above 60; a rate that is unknown or very low gives the usual 30.
+        assert_eq!(out_fps(&[(240.0, 1.0)], true), 60);
+        assert_eq!(out_fps(&[(0.0, 1.0)], true), 30);
+        assert_eq!(out_fps(&[(f64::NAN, 1.0)], true), 30);
+        assert_eq!(out_fps(&[(30.0, 0.25)], true), 30);
+        assert_eq!(out_fps(&[], true), 30);
         assert!(output_name(true, 1).starts_with("Lumen_reel_"));
     }
 

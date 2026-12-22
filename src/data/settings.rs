@@ -216,6 +216,8 @@ pub struct Settings {
     pub accent: usize,
     pub theme: String,
     pub export: ExportOptions,
+    /// Video export: the source's frame rate (up to 60) instead of 30 frames a second.
+    pub video_keep_fps: bool,
 }
 
 fn int(o: &Value, k: &str, d: i64) -> i64 {
@@ -263,6 +265,7 @@ impl Settings {
                 embed_edit_record: boolean(&o, "exRecord", true),
                 hdr: boolean(&o, "exHdr", true),
             },
+            video_keep_fps: boolean(&o, "vidKeepFps", false),
         }
     }
 
@@ -281,6 +284,7 @@ impl Settings {
             "exWatermark": e.watermark.clone().unwrap_or_default(),
             "exRecord": e.embed_edit_record,
             "exHdr": e.hdr,
+            "vidKeepFps": self.video_keep_fps,
         });
         if let Some(d) = self.path.parent() {
             let _ = std::fs::create_dir_all(d);

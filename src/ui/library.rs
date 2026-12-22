@@ -772,6 +772,8 @@ pub fn page(win: &Window) -> adw::NavigationPage {
             match p.as_str() {
                 "select" => a.select_all(),
                 "settings" => crate::ui::settings::open(&a),
+                "toast" => a.window().toast("A message that is long enough to wrap over two lines"),
+                "toast-action" => a.window().toast_action("A camera with a rather long name was plugged in", "Open", || {}),
                 "camera" => crate::ui::camera_import::open(&a),
                 "slideshow" => crate::ui::slideshow::open(&a, ids),
                 "collage" => crate::ui::collage::open(&a, ids.into_iter().take(4).collect()),
@@ -786,7 +788,10 @@ pub fn page(win: &Window) -> adw::NavigationPage {
                 }
                 "video" => {
                     // LUMENCTRL_DO=export:<path> exports the video with its edit at 1080p (device check of the encoders).
-                    if let (Ok(id), Ok(out)) = (crate::hook!("LUMENCTRL_OPEN"), crate::hook!("LUMENCTRL_DO")) {
+                    // LUMENCTRL_OPEN=first-video: the first video in the library; video:<part of its name>: that one.
+                    let named = |part: &str| a.photos().into_iter().find(|p| p.is_video() && p.meta.name.contains(part)).map(|p| p.id).unwrap_or_default();
+                    let open = crate::hook!("LUMENCTRL_OPEN").map(|id| if id == "first-video" { named("") } else if let Some(n) = id.strip_prefix("video:") { named(n) } else { id });
+                    if let (Ok(id), Ok(out)) = (open.clone(), crate::hook!("LUMENCTRL_DO")) {
                         if let Some(out) = out.strip_prefix("export:").map(std::path::PathBuf::from) {
                             let photo = a.catalog().photo(&id);
                             let params = a.catalog().load_params(&photo);
@@ -798,7 +803,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
                             });
                         }
                     }
-                    if let Ok(id) = crate::hook!("LUMENCTRL_OPEN") {
+                    if let Ok(id) = open {
                         let photo = a.catalog().photo(&id);
                         a.open(&photo);
                     }

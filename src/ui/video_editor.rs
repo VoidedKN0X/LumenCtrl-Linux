@@ -265,6 +265,7 @@ impl Ed {
         let export = gtk::Button::from_icon_name("folder-download-symbolic");
         export.add_css_class("suggested-action");
         export.set_tooltip_text(Some(t("Export video")));
+        export.update_property(&[gtk::accessible::Property::Label(t("Export video"))]);
         let actions = gtk::Box::new(gtk::Orientation::Horizontal, 2);
         actions.append(&me.undo);
         actions.append(&me.redo);

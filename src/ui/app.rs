@@ -186,10 +186,13 @@ impl App {
                 ov.add_overlay(&busy_box);
             }
         }
+        let settings = Settings::load();
+        // Video exports started without a sheet use the remembered frame-rate choice too.
+        crate::video::export::KEEP_SOURCE_FPS.store(settings.video_keep_fps, std::sync::atomic::Ordering::Relaxed);
         let app = App(Rc::new(Inner {
             win: win.clone(),
             catalog: Arc::new(Catalog::new()),
-            settings: RefCell::new(Settings::load()),
+            settings: RefCell::new(settings),
             clipboard: RefCell::new(None),
             user_presets: RefCell::new(crate::data::user_presets::UserPresets::default().load()),
             lib: RefCell::new(Lib {

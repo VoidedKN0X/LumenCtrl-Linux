@@ -100,6 +100,8 @@ gridview.lumen-grid > child { padding: 4px; background: transparent; }
 /* What a floating bar blurs gets the page colour, as Haze's backgroundColor does (blurbar.rs). */
 .ctrl-blur-source { background-color: var(--window-bg-color); }
 .lumen-bar { min-height: 60px; padding: 0 8px; margin: 0 20px 12px 20px; }
+/* Messages sit above that bar (60 high, 12 from the bottom), with a little air. */
+toastoverlay.above-bar > toast { margin-bottom: 82px; }
 /* CtrlButton (Accent): 44 tall, 16 at the sides. */
 .lumen-bar-main { min-height: 44px; padding: 0 16px; }
 .lumen-menu-item { min-height: 40px; padding: 0 14px; border-radius: 16px; }
