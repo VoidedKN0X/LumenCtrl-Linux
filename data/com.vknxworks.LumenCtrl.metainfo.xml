@@ -64,6 +64,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.12" date="2026-12-23">
+      <description>
+        <p>A video export only appears when it is complete. The camera import page and the export sheet fit with large text, and the back arrow in the slideshow is visible in the light theme. "Forgot PIN?" deletes your data first and takes the app lock off last; if it is interrupted, LumenCtrl finishes it at the next start.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/LumenCtrl-Linux/releases/tag/v1.0.12</url>
+    </release>
     <release version="1.0.11" date="2026-12-22">
       <description>
         <p>Cancel works again while a video is being exported, a video that can't be played or takes long says so in the right words, and the names of the steps in the history and the limits on masks and spots are translated.</p>

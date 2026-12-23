@@ -4,6 +4,10 @@ What changed in each release of LumenCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.LumenCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.12 (2026-12-23)
+
+A video export only appears when it is complete. The camera import page and the export sheet fit with large text, and the back arrow in the slideshow is visible in the light theme. "Forgot PIN?" deletes your data first and takes the app lock off last; if it is interrupted, LumenCtrl finishes it at the next start.
+
 ## v1.0.11 (2026-12-22)
 
 Cancel works again while a video is being exported, a video that can't be played or takes long says so in the right words, and the names of the steps in the history and the limits on masks and spots are translated.
