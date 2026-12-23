@@ -63,6 +63,12 @@ pub fn lang() -> &'static str {
     L.get_or_init(language)
 }
 
+/// One decimal, with the language's decimal comma: 12.3 or 12,3.
+pub fn one_decimal(x: f64) -> String {
+    let s = format!("{x:.1}");
+    if lang() == "en" { s } else { s.replace('.', ",") }
+}
+
 /// A date in the phone's language: GLib's %a, %A, %b, %B and %x come from the C library, which on
 /// postmarketOS (musl) only knows English (and the American 12/15/26), so they come from here.
 pub fn format_date(d: &gtk::glib::DateTime, fmt: &str) -> String {

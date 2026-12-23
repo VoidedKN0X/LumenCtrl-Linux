@@ -66,6 +66,8 @@ fn pad(title: &str, on_submit: Rc<dyn Fn(String)>, fingerprint: Option<Rc<dyn Fn
     root.set_valign(gtk::Align::Center);
     root.set_halign(gtk::Align::Center);
     root.set_margin_top(24);
+    root.set_margin_start(20);
+    root.set_margin_end(20);
     root.set_margin_bottom(24);
     let badge = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     badge.add_css_class("lock-badge");
@@ -77,7 +79,7 @@ fn pad(title: &str, on_submit: Rc<dyn Fn(String)>, fingerprint: Option<Rc<dyn Fn
     root.append(&badge);
     let brand = gtk::Label::builder().label("VKNXWORKS · CTRL").css_classes(["brand"]).build();
     root.append(&brand);
-    let tl = gtk::Label::builder().label(title).css_classes(["title-2"]).build();
+    let tl = gtk::Label::builder().label(title).css_classes(["title-2"]).wrap(true).justify(gtk::Justification::Center).build();
     root.append(&tl);
     let message = gtk::Label::builder().wrap(true).justify(gtk::Justification::Center).max_width_chars(32).css_classes(["dim-label"]).build();
     root.append(&message);
@@ -258,17 +260,20 @@ pub fn lock_screen(win: &Window) {
 /// settings and turns the app lock off. Exports in Pictures/Lumen and Videos/Lumen stay.
 fn forgot(win: &Window) {
     let w = win.clone();
-    confirm(win.widget(), t("Forgot your PIN?"), t("The PIN can't be recovered. LumenCtrl will delete everything kept in the app (your library of photos and videos with their edits, your presets and LUTs), reset its settings and turn the app lock off. Copies you exported to Pictures/Lumen or Movies/Lumen and the originals in your gallery are not deleted. If your phone has a screen lock, you'll confirm with it first."), t("Delete everything and reset"), true, move || {
+    confirm(win.widget(), t("Forgot your PIN?"), &crate::ui::app::videos_folder(t("The PIN can't be recovered. LumenCtrl will delete everything kept in the app (your library of photos and videos with their edits, your presets and LUTs), reset its settings and turn the app lock off. Copies you exported to Pictures/Lumen or Movies/Lumen and the originals in your gallery are not deleted. If your phone has a screen lock, you'll confirm with it first.").into()), t("Delete everything and reset"), true, move || {
         let w2 = w.clone();
         rt::spawn_local(async move {
-            rt::run(async {
-                lock::reset().await;
-            })
-            .await;
-            let _ = std::fs::remove_dir_all(crate::data::paths::files_dir());
-            let _ = std::fs::remove_dir_all(crate::data::paths::cache_dir());
-            let mut s = crate::data::settings::Settings::load();
-            s.reset_all();
+            // Only the phone's owner may reset it: the phone's own password, through its polkit prompt.
+            if !crate::data::guard::phone_password().await {
+                w2.toast(t("Couldn't confirm it's you"));
+                return;
+            }
+            // Written down first, then the data, the lock last: cut off halfway, it is finished at the
+            // next start.
+            if !rt::run(crate::data::reset::run()).await {
+                w2.toast(t("Couldn't delete everything, so the app lock stays on. Try again."));
+                return;
+            }
             crate::theme::set_accent(0);
             w2.show_main();
         });

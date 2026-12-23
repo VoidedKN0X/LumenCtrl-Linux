@@ -156,7 +156,9 @@ pub fn open(app: &App, ids: Vec<String>) {
     bar.add_css_class("lumen-slideshow-bar");
     bar.set_valign(gtk::Align::Start);
     let win = app.window();
-    bar.append(&icon_button("go-previous-symbolic", t("Close slideshow"), move || win.pop()));
+    let back = icon_button("go-previous-symbolic", t("Close slideshow"), move || win.pop());
+    back.add_css_class("lumen-on-black");
+    bar.append(&back);
     bar.append(&counter);
     bar.append(&gtk::Box::builder().hexpand(true).build());
     let secs_box = hbox(6);

@@ -174,9 +174,9 @@ pub fn info(ed: &Editor) {
         rows.push((t("Exposure"), exposure.join(" · ")));
     }
     if m.width > 0 {
-        rows.push((t("Size"), format!("{} × {} · {:.1} MP", m.width, m.height, m.width as f64 * m.height as f64 / 1e6)));
+        rows.push((t("Size"), format!("{} × {} · {} MP", m.width, m.height, crate::i18n::one_decimal(m.width as f64 * m.height as f64 / 1e6))));
     }
-    rows.push((t("File"), format!("{:.1} MB", m.bytes as f64 / 1e6)));
+    rows.push((t("File"), format!("{} MB", crate::i18n::one_decimal(m.bytes as f64 / 1e6))));
     rows.push((t("Rating"), if m.rating == 0 { t("None").to_string() } else { "★".repeat(m.rating.clamp(0, 5) as usize) }));
     rows.push((
         t("Flag"),

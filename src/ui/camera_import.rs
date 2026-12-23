@@ -54,7 +54,7 @@ pub fn open(app: &App) {
     head.append(&top);
     let titles = vbox(6);
     titles.append(&mono(t("USB · PTP / MTP")));
-    titles.append(&gtk::Label::builder().label(t("Camera")).xalign(0.0).css_classes(["lumen-display"]).build());
+    titles.append(&gtk::Label::builder().label(t("Camera")).xalign(0.0).wrap(true).css_classes(["lumen-display"]).build());
     let subtitle = gtk::Label::builder().xalign(0.0).css_classes(["lumen-value", "dim-label"]).build();
     titles.append(&subtitle);
     head.append(&titles);
@@ -75,7 +75,11 @@ pub fn open(app: &App) {
     bar.append(&gtk::Box::builder().hexpand(true).build());
     let note = mono(t("Copied to private library"));
     note.set_margin_end(12);
-    note.set_wrap(false);
+    // Two lines when it's long: on one line it squeezed "Import" to a letter.
+    note.set_wrap(true);
+    note.set_width_chars(16);
+    note.set_justify(gtk::Justification::Right);
+    note.set_xalign(1.0);
     bar.append(&note);
     let overlay = gtk::Overlay::builder().child(&root).build();
     // The bar floats over the camera's photos with them blurred behind it (blurbar.rs).
@@ -376,7 +380,7 @@ fn render(s: &Rc<Screen>) {
             i.set_halign(gtk::Align::Start);
             i.add_css_class("accent");
             card.append(&i);
-            card.append(&gtk::Label::builder().label(t("Connect your camera")).xalign(0.0).css_classes(["lumen-title"]).build());
+            card.append(&gtk::Label::builder().label(t("Connect your camera")).xalign(0.0).wrap(true).css_classes(["lumen-title"]).build());
             let text = format!("{}{}", t("Use a USB-C cable or an OTG adapter, switch the camera on, and set its USB mode to PTP, MTP or \"PC connection\". "), t("LumenCtrl offers the import when one is plugged in while it is open. SD card readers show up in Import instead."));
             card.append(&label(&text, &["dim-label"]));
             s.body.append(&card);

@@ -146,6 +146,18 @@ pub fn sheet(parent: &impl IsA<gtk::Widget>, title: &str, content: &impl IsA<gtk
     let s = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).child(content).build();
     tv.set_content(Some(&s));
     let d = adw::Dialog::builder().child(&tv).content_width(480).build();
+    // The scroller asks for the height of texts on one long line: on a phone, where they wrap, the
+    // last line was hidden. Measured at the sheet's real width instead.
+    {
+        let (parent, content) = (parent.clone().upcast::<gtk::Widget>(), content.clone().upcast::<gtk::Widget>());
+        s.connect_map(move |s| {
+            let (w, h) = (parent.width().min(480), parent.height());
+            if w > 0 {
+                let need = content.measure(gtk::Orientation::Vertical, w).1;
+                s.set_min_content_height(need.min(h - 160).max(-1));
+            }
+        });
+    }
     d.present(Some(parent));
     d
 }

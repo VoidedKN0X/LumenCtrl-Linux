@@ -109,7 +109,7 @@ toastoverlay.above-bar > toast { margin-bottom: 82px; }
 .lumen-sheet { padding: 4px 20px 24px 20px; }
 .lumen-slideshow { background: #000; }
 .lumen-slideshow-bar { padding: 16px; }
-.lumen-on-black { color: #fff; }
+.lumen-on-black, .lumen-on-black > button { color: #fff; }
 .lumen-selbar { padding: 0 4px; }
 .lumen-selbar .lumen-icon-btn, .lumen-selbar .lumen-icon-btn > button { min-width: 40px; }
 /* The library bar: 40 wide icon buttons, so "Importieren" fits whole next to them at 360 px. */

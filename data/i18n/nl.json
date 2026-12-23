@@ -276,6 +276,7 @@
 "Library: long-press to select · batch rate, flag, album, paste, export, collage": "Bibliotheek: lang indrukken om te selecteren · in één keer beoordelen, markeren, album, plakken, exporteren, collage",
 "Licence": "Licentie",
 "Licences": "Licenties",
+"Light theme": "Licht",
 "Light": "Licht",
 "Lights": "Lichte tinten",
 "Line width": "Lijndikte",
@@ -614,5 +615,7 @@
 "Not enough free space on the phone": "Niet genoeg vrije ruimte op de telefoon",
 "Up to {x} spots per photo": "Maximaal {x} vlekken per foto",
 "Up to {x} masks per photo": "Maximaal {x} maskers per foto",
-"Up to {x} AI masks per photo": "Maximaal {x} AI-maskers per foto"
+"Up to {x} AI masks per photo": "Maximaal {x} AI-maskers per foto",
+"Couldn't delete everything, so the app lock stays on. Try again.": "Kon niet alles verwijderen, dus de app-vergrendeling blijft aan. Probeer het opnieuw.",
+"Couldn't confirm it's you": "Kon niet bevestigen dat jij het bent"
 }

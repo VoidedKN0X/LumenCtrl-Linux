@@ -54,7 +54,11 @@ fn phosh_note() -> &'static str {
 
 fn theme_name(key: &str) -> &'static str {
     match key {
-        "light" => t("Light"),
+        // "Light" itself is the light in a photo (editor): another word in French and German.
+        "light" => match t("Light theme") {
+            "Light theme" => "Light",
+            s => s,
+        },
         "dark" => t("Dark"),
         "black" => t("Black"),
         _ => t("System"),
@@ -175,7 +179,7 @@ pub fn open(app: &App) {
         let n = app.all_photos().len();
         let r = lib_row.clone();
         app.storage_bytes(move |bytes| {
-            let mb = format!("{:.1}", bytes as f64 / 1e6);
+            let mb = crate::i18n::one_decimal(bytes as f64 / 1e6);
             r.set_subtitle(&plural(n as i64, "{n} photo · {x} MB in private app storage", "{n} photos · {x} MB in private app storage", &[("x", &mb)]));
         });
         slist.append(&row(t("Exports"), Some(t("Pictures/Lumen · location removed by default")), Some("folder-pictures-symbolic")));
@@ -330,7 +334,7 @@ pub const MODELS: [(&str, &str, &str); 4] = [
 fn models_row() -> gtk::Widget {
     let exp = adw::ExpanderRow::builder().title(t("Licences")).subtitle(t("The bundled AI models")).build();
     for (file, what, licence) in MODELS {
-        let size = crate::data::paths::model_file(file).and_then(|p| std::fs::metadata(p).ok()).map(|m| format!(" · {:.1} MB", m.len() as f64 / 1e6)).unwrap_or_default();
+        let size = crate::data::paths::model_file(file).and_then(|p| std::fs::metadata(p).ok()).map(|m| format!(" · {} MB", crate::i18n::one_decimal(m.len() as f64 / 1e6))).unwrap_or_default();
         let r = adw::ActionRow::builder().title(glib::markup_escape_text(file)).subtitle(glib::markup_escape_text(&format!("{what} · {licence}{size}"))).build();
         r.set_subtitle_lines(0);
         r.add_css_class("property");

@@ -80,7 +80,7 @@ pub fn export_base_name(name: &str, stamp: &str, index: usize, count: usize) -> 
 }
 
 /// Android's sentences name Movies/Lumen; on Linux videos go to Videos/Lumen.
-fn videos_folder(s: String) -> String {
+pub(crate) fn videos_folder(s: String) -> String {
     s.replace("Movies/Lumen", "Videos/Lumen")
 }
 
@@ -645,7 +645,8 @@ impl App {
                     return Ok((vec![], 0, false));
                 }
                 let jobs: Vec<Vec<(PathBuf, EditParams)>> = if reel { vec![clips] } else { clips.into_iter().map(|c| vec![c]).collect() };
-                let out_dir = if share { paths::cache_dir().join("share") } else { paths::gallery_dir(true) };
+                // Not in the gallery until it is whole: closing the app halfway left a broken video there.
+                let out_dir = paths::cache_dir().join(if share { "share" } else { "export" });
                 if share {
                     let _ = std::fs::remove_dir_all(&out_dir);
                 }
@@ -675,6 +676,7 @@ impl App {
                     match r {
                         Ok(audio_ok) => {
                             audio_dropped |= !audio_ok;
+                            let out = if share { out } else { crate::ui::video_editor::export::into_gallery(&out)? };
                             if reel && !share {
                                 cat.import(std::slice::from_ref(&out));
                             }

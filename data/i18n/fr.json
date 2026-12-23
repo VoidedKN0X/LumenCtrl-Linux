@@ -276,6 +276,7 @@
 "Library: long-press to select · batch rate, flag, album, paste, export, collage": "Bibliothèque : appui prolongé pour sélectionner · noter, marquer, album, coller, exporter, collage en lot",
 "Licence": "Licence",
 "Licences": "Licences",
+"Light theme": "Clair",
 "Light": "Lumière",
 "Lights": "Clairs",
 "Line width": "Épaisseur du trait",
@@ -614,5 +615,7 @@
 "Not enough free space on the phone": "Pas assez d'espace libre sur le téléphone",
 "Up to {x} spots per photo": "Jusqu'à {x} taches par photo",
 "Up to {x} masks per photo": "Jusqu'à {x} masques par photo",
-"Up to {x} AI masks per photo": "Jusqu'à {x} masques IA par photo"
+"Up to {x} AI masks per photo": "Jusqu'à {x} masques IA par photo",
+"Couldn't delete everything, so the app lock stays on. Try again.": "Impossible de tout supprimer : le verrouillage reste donc activé. Réessayez.",
+"Couldn't confirm it's you": "Impossible de confirmer que c'est vous"
 }

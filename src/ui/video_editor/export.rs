@@ -214,14 +214,22 @@ fn run_export(clips: &[(PathBuf, EditParams)], max_edge: u32, share: bool, reel:
         if share {
             done.push(out);
         } else {
-            let dst = unique(&paths::gallery_dir(true), &out);
-            let moved = std::fs::rename(&out, &dst).or_else(|_| std::fs::copy(&out, &dst).map(|_| ()));
-            let _ = std::fs::remove_file(&out);
-            moved.map_err(|e| e.to_string())?;
-            done.push(dst);
+            done.push(into_gallery(&out)?);
         }
     }
     Ok((done, audio_dropped))
+}
+
+/// Moves a finished video to Videos/Lumen; returns where it is now.
+pub fn into_gallery(out: &Path) -> Result<PathBuf, String> {
+    let dst = unique(&paths::gallery_dir(true), out);
+    let moved = std::fs::rename(out, &dst).or_else(|_| std::fs::copy(out, &dst).map(|_| ()));
+    let _ = std::fs::remove_file(out);
+    if let Err(e) = moved {
+        let _ = std::fs::remove_file(&dst);
+        return Err(e.to_string());
+    }
+    Ok(dst)
 }
 
 /// `dir/<name of file>`, numbered when it already exists.

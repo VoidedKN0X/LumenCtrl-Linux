@@ -276,6 +276,7 @@
 "Library: long-press to select · batch rate, flag, album, paste, export, collage": "Mediathek: gedrückt halten zum Auswählen · gesammelt bewerten, markieren, Album, einfügen, exportieren, Collage",
 "Licence": "Lizenz",
 "Licences": "Lizenzen",
+"Light theme": "Hell",
 "Light": "Licht",
 "Lights": "Helle Töne",
 "Line width": "Linienstärke",
@@ -614,5 +615,7 @@
 "Not enough free space on the phone": "Nicht genug freier Speicher auf dem Smartphone",
 "Up to {x} spots per photo": "Bis zu {x} Flecken pro Foto",
 "Up to {x} masks per photo": "Bis zu {x} Masken pro Foto",
-"Up to {x} AI masks per photo": "Bis zu {x} KI-Masken pro Foto"
+"Up to {x} AI masks per photo": "Bis zu {x} KI-Masken pro Foto",
+"Couldn't delete everything, so the app lock stays on. Try again.": "Es konnte nicht alles gelöscht werden, deshalb bleibt die App-Sperre an. Versuche es noch einmal.",
+"Couldn't confirm it's you": "Konnte nicht bestätigen, dass du es bist"
 }

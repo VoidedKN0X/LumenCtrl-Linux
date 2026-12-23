@@ -15,7 +15,7 @@
 
 mod canvas;
 mod controls;
-mod export;
+pub(crate) mod export;
 mod panels;
 
 use std::cell::{Cell, RefCell};

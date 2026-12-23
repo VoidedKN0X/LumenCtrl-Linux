@@ -389,6 +389,7 @@ pub async fn unlock_with_pin(pin: String) -> PinResult {
                 let _ = store_pin(&pin, &key).await;
             }
             sync_mark().await;
+            crate::data::reset::cancel();
             PinResult::Ok
         }
         None => {

@@ -225,7 +225,10 @@ pub fn open_from_env(app: &App) -> bool {
     if crate::hook!("LUMENCTRL_PAGE").as_deref() != Ok("editor") {
         return false;
     }
-    let Ok(id) = crate::hook!("LUMENCTRL_OPEN") else { return false };
+    let Ok(mut id) = crate::hook!("LUMENCTRL_OPEN") else { return false };
+    if id == "first-photo" {
+        id = app.photos().into_iter().find(|p| !p.is_video()).map(|p| p.id).unwrap_or_default();
+    }
     if !crate::data::catalog::is_photo_id(&id) {
         return false;
     }
