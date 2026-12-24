@@ -4,6 +4,10 @@ What changed in each release of LumenCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.LumenCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.13 (2026-12-24)
+
+protect your library export with a password. The file is encrypted and opens only in LumenCtrl, on Linux and on Android. An ordinary ZIP is still possible.
+
 ## v1.0.12 (2026-12-23)
 
 A video export only appears when it is complete. The camera import page and the export sheet fit with large text, and the back arrow in the slideshow is visible in the light theme. "Forgot PIN?" deletes your data first and takes the app lock off last; if it is interrupted, LumenCtrl finishes it at the next start.
