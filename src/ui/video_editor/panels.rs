@@ -289,6 +289,7 @@ fn rename_user_preset(ed: &Ed, id: &str, name: &str) {
 fn text_dialog(ed: &Ed, title: &str, initial: &str, confirm: &str, on: impl Fn(String) + 'static) {
     let d = adw::AlertDialog::new(Some(title), None);
     let entry = gtk::Entry::builder().text(initial).activates_default(true).build();
+    entry.update_property(&[gtk::accessible::Property::Label(title)]);
     d.set_extra_child(Some(&entry));
     d.add_responses(&[("cancel", t("Cancel")), ("ok", confirm)]);
     d.set_response_appearance("ok", adw::ResponseAppearance::Suggested);

@@ -372,6 +372,7 @@ pub fn floating_bar() -> gtk::Box {
 /// TextDialog (LibraryScreen.kt): one line of text, at most `max_len` characters.
 pub fn text_dialog(parent: &impl IsA<gtk::Widget>, title: &str, initial: &str, confirm: &str, on: impl Fn(String) + 'static) {
     let entry = gtk::Entry::builder().text(initial).placeholder_text(t("Name")).max_length(40).activates_default(true).build();
+    entry.update_property(&[gtk::accessible::Property::Label(t("Name"))]);
     let d = adw::AlertDialog::new(Some(title), None);
     d.set_extra_child(Some(&entry));
     d.add_responses(&[("cancel", t("Cancel")), ("ok", confirm)]);
@@ -451,6 +452,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     header_box.append(&titles);
     let search_row = hbox(8);
     let search = gtk::SearchEntry::builder().placeholder_text(t("Search name, camera, date")).hexpand(true).css_classes(["lumen-search"]).build();
+    search.update_property(&[gtk::accessible::Property::Label(t("Search name, camera, date"))]);
     search_row.append(&search);
     let filters = hbox(6);
     let albums = hbox(6);

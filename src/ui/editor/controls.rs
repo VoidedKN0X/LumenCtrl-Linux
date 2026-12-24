@@ -290,6 +290,7 @@ pub fn swatches(selected: u32, on_pick: impl Fn(u32) + 'static) -> gtk::Scrolled
 pub fn text_dialog(parent: &impl IsA<gtk::Widget>, title: &str, initial: &str, confirm: &str, placeholder: Option<&str>, max_len: Option<usize>, on: impl Fn(String) + 'static) {
     let d = adw::AlertDialog::new(Some(title), None);
     let entry = gtk::Entry::builder().text(initial).activates_default(true).build();
+    entry.update_property(&[gtk::accessible::Property::Label(title)]);
     if let Some(p) = placeholder {
         entry.set_placeholder_text(Some(p));
     }

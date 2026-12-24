@@ -6,6 +6,7 @@ pub mod editor;
 pub mod export_sheet;
 pub mod widgets;
 pub mod library;
+pub mod cover;
 pub mod lock;
 pub mod preview;
 pub mod settings;

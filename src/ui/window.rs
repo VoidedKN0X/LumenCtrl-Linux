@@ -37,8 +37,8 @@ impl Window {
             .default_height(800)
             .width_request(360)
             .height_request(294)
-            .content(&toasts)
             .build();
+        crate::ui::cover::install(&win, &toasts);
         win.connect_close_request(|_| {
             CURRENT.with(|c| c.replace(None));
             gtk::glib::Propagation::Proceed
@@ -46,10 +46,13 @@ impl Window {
         win.connect_is_active_notify(|w| {
             if !w.is_active() {
                 crate::data::lock::left_app();
-            } else if crate::data::lock::needs_unlock() {
-                if let Some(me) = Window::current() {
-                    me.show_lock();
+            } else {
+                if crate::data::lock::needs_unlock() {
+                    if let Some(me) = Window::current() {
+                        me.show_lock();
+                    }
                 }
+                crate::data::lock::here();
             }
         });
         // Closed screens are freed (release.rs).
@@ -137,12 +140,7 @@ impl Window {
     }
 
     pub fn show_lock(&self) {
-        if self.0.nav.visible_page().and_then(|p| p.tag()).as_deref() == Some("lock") {
-            return;
-        }
-        // Already locked with something opened over the lock screen: back to it, never a second one.
-        if self.0.nav.find_page("lock").is_some() {
-            self.0.nav.pop_to_tag("lock");
+        if crate::ui::cover::shown(&self.0.win) {
             return;
         }
         crate::data::lock::lock();

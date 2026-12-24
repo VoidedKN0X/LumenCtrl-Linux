@@ -115,6 +115,10 @@ fn main() -> glib::ExitCode {
 
 fn window(app: &adw::Application) -> ui::window::Window {
     if let Some(w) = ui::window::Window::current() {
+        // Locked before it's on the screen again, not once it is.
+        if data::lock::needs_unlock() {
+            w.show_lock();
+        }
         w.present();
         return w;
     }

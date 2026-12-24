@@ -11,6 +11,7 @@ use gtk::glib;
 use crate::data::lock::{self, PinResult, PIN_MAX, PIN_MIN};
 use crate::i18n::{f, t};
 use crate::rt;
+use crate::ui::cover::own;
 use crate::ui::widgets::*;
 use crate::ui::window::Window;
 
@@ -194,15 +195,11 @@ fn refused(r: PinResult) -> &'static str {
 
 /// The lock screen over the whole window, until the PIN or a fingerprint unlocks it.
 pub fn lock_screen(win: &Window) {
-    let page_cell: Rc<RefCell<Option<adw::NavigationPage>>> = Rc::new(RefCell::new(None));
     let done = {
-        let (w, pc) = (win.clone(), page_cell.clone());
+        let w = win.clone();
         Rc::new(move || {
             lock::unlocked();
-            let p_now = pc.borrow().clone();
-            if let Some(p) = p_now.as_ref() {
-                close_page(w.nav(), p);
-            }
+            crate::ui::cover::hide(w.widget());
             w.unlocked();
         })
     };
@@ -252,41 +249,49 @@ pub fn lock_screen(win: &Window) {
     pad_cell.replace(Some(p.clone()));
     p.set_message(if lock::fingerprint_enabled() && lock::pin_required() { t("Enter your PIN. It's needed after a restart and every 72 hours.") } else { t("Enter your PIN") }, false);
     let w = win.clone();
-    p.bottom.append(&flat(t("Forgot PIN?"), move |_| forgot(&w)));
+    let pc = pad_cell.clone();
+    p.bottom.append(&flat(t("Forgot PIN?"), move |_| forgot(&w, pc.borrow().clone())));
     if lock::lockout_remaining() > 0 {
         lockout_ticker(&p);
     }
-    let page = adw::NavigationPage::builder().title(t("Locked")).tag("lock").child(&scrolled(&p.root)).can_pop(false).build();
-    page_cell.replace(Some(page.clone()));
-    win.nav().push(&page);
+    crate::ui::cover::show(win.widget(), &scrolled(&p.root));
     p.root.grab_focus();
     if let Some(fp) = fingerprint {
         glib::idle_add_local_once(move || fp());
     }
 }
 
+/// What went wrong, on the lock itself (the app's own messages are hidden with it).
+fn say(pad: &Option<Rc<Pad>>, text: &str) {
+    if let Some(p) = pad {
+        p.set_message(text, true);
+    }
+}
+
 /// "Forgot PIN?": deletes everything kept in LumenCtrl (library, presets, LUTs), resets the
 /// settings and turns the app lock off. Exports in Pictures/Lumen and Videos/Lumen stay.
-fn forgot(win: &Window) {
+fn forgot(win: &Window, pad: Option<Rc<Pad>>) {
     let w = win.clone();
-    confirm(win.widget(), t("Forgot your PIN?"), &crate::ui::app::videos_folder(t("The PIN can't be recovered. LumenCtrl will delete everything kept in the app (your library of photos and videos with their edits, your presets and LUTs), reset its settings and turn the app lock off. Copies you exported to Pictures/Lumen or Movies/Lumen and the originals in your gallery are not deleted. If your phone has a screen lock, you'll confirm with it first.").into()), t("Delete everything and reset"), true, move || {
+    own(|| confirm(win.widget(), t("Forgot your PIN?"), &crate::ui::app::videos_folder(t("The PIN can't be recovered. LumenCtrl will delete everything kept in the app (your library of photos and videos with their edits, your presets and LUTs), reset its settings and turn the app lock off. Copies you exported to Pictures/Lumen or Movies/Lumen and the originals in your gallery are not deleted. If your phone has a screen lock, you'll confirm with it first.").into()), t("Delete everything and reset"), true, move || {
         let w2 = w.clone();
+        let pad = pad.clone();
         rt::spawn_local(async move {
             // Only the phone's owner may reset it: the phone's own password, through its polkit prompt.
             if !crate::data::guard::phone_password().await {
-                w2.toast(t("Couldn't confirm it's you"));
+                say(&pad, t("Couldn't confirm it's you"));
                 return;
             }
             // Written down first, then the data, the lock last: cut off halfway, it is finished at the
             // next start.
             if !rt::run(crate::data::reset::run()).await {
-                w2.toast(t("Couldn't delete everything, so the app lock stays on. Try again."));
+                say(&pad, t("Couldn't delete everything, so the app lock stays on. Try again."));
                 return;
             }
             crate::theme::set_accent(0);
             w2.show_main();
+            crate::ui::cover::hide(w2.widget());
         });
-    });
+    }));
 }
 
 /// A PIN flow page: [steps] decides what happens with each PIN entered.
