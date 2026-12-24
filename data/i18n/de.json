@@ -617,5 +617,17 @@
 "Up to {x} masks per photo": "Bis zu {x} Masken pro Foto",
 "Up to {x} AI masks per photo": "Bis zu {x} KI-Masken pro Foto",
 "Couldn't delete everything, so the app lock stays on. Try again.": "Es konnte nicht alles gelöscht werden, deshalb bleibt die App-Sperre an. Versuche es noch einmal.",
-"Couldn't confirm it's you": "Konnte nicht bestätigen, dass du es bist"
+"Couldn't confirm it's you": "Konnte nicht bestätigen, dass du es bist",
+"Choose a password for the file, at least 8 characters. Write it down: without it the file can't be opened, not even by you. Only LumenCtrl opens the file (Import library); it isn't an ordinary ZIP.": "Wähle ein Passwort für die Datei, mindestens 8 Zeichen. Schreib es auf: Ohne es kann die Datei nicht geöffnet werden, auch nicht von dir. Nur LumenCtrl öffnet die Datei (Mediathek importieren); sie ist kein gewöhnliches ZIP.",
+"Every photo and video with its edits, versions, ratings, albums, AI masks, music, your presets and LUTs, in one file. You choose a password to protect it.": "Jedes Foto und Video mit Bearbeitungen, Versionen, Bewertungen, Alben, KI-Masken, Musik, deinen Presets und LUTs, in einer Datei. Du wählst ein Passwort, um sie zu schützen.",
+"Password": "Passwort",
+"Same password again": "Dasselbe Passwort noch einmal",
+"Save it unprotected?": "Ungeschützt speichern?",
+"The file will be an ordinary ZIP: anyone who gets it can see all your photos, videos and where they were taken. Only do this if you need to open it with another program.": "Die Datei wird ein gewöhnliches ZIP: Jeder, der sie bekommt, kann alle deine Fotos und Videos sehen und wo sie aufgenommen wurden. Mach das nur, wenn du sie mit einem anderen Programm öffnen musst.",
+"The passwords don't match": "Die Passwörter stimmen nicht überein",
+"This file is damaged or incomplete": "Diese Datei ist beschädigt oder unvollständig",
+"This library file is protected. Type the password it was exported with.": "Diese Mediathekdatei ist geschützt. Gib das Passwort ein, mit dem sie exportiert wurde.",
+"Use at least 8 characters": "Verwende mindestens 8 Zeichen",
+"Without a password": "Ohne Passwort",
+"Wrong password": "Falsches Passwort"
 }

@@ -2,7 +2,13 @@
 Type=Application
 Name=LumenCtrl
 GenericName=Photo Editor
+GenericName[nl]=Foto-editor
+GenericName[fr]=Éditeur de photos
+GenericName[de]=Fotoeditor
 Comment=Private, offline photo and video editor
+Comment[nl]=Private, offline foto- en video-editor
+Comment[fr]=Éditeur de photos et de vidéos privé et hors ligne
+Comment[de]=Privater Offline-Editor für Fotos und Videos
 Exec=lumenctrl %F
 Icon=com.vknxworks.LumenCtrl
 Terminal=false

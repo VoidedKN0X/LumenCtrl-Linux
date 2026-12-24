@@ -790,14 +790,14 @@ impl App {
 
     // ---- Library backup ----
 
-    pub fn export_library(&self, dest: PathBuf) {
+    pub fn export_library(&self, dest: PathBuf, password: Option<String>) {
         self.busy(Some(t("Exporting library…")));
         let progress = self.progress();
         let me = self.clone();
         spawn(
             move || {
                 let cancel = AtomicBool::new(false);
-                crate::data::archive::export(&dest, &|done, total| progress.set(f("Exporting library · {x} of {y}", &[("x", &done), ("y", &total)])), &cancel)
+                crate::data::archive::export(&dest, password.as_deref(), &|done, total| progress.set(f("Exporting library · {x} of {y}", &[("x", &done), ("y", &total)])), &cancel)
             },
             move |r| {
                 me.busy(None);
@@ -809,16 +809,20 @@ impl App {
         );
     }
 
-    /// Reads a library file and hands its summary to `then` (nothing changes yet).
-    pub fn inspect_library(&self, src: PathBuf, then: impl FnOnce(crate::data::archive::Summary) + 'static) {
+    /// Reads a library file and hands its summary to `then` (nothing changes yet). A protected file
+    /// goes to `ask` instead when the password is missing or doesn't open it, with what was wrong.
+    pub fn inspect_library(&self, src: PathBuf, password: Option<String>, then: impl FnOnce(crate::data::archive::Summary) + 'static, ask: impl FnOnce(Option<&'static str>) + 'static) {
         self.busy(Some(t("Reading the library file…")));
         let me = self.clone();
         spawn(
-            move || crate::data::archive::inspect(&src, &AtomicBool::new(false)),
+            move || crate::data::archive::inspect(&src, password.as_deref(), &AtomicBool::new(false)),
             move |r| {
                 me.busy(None);
                 match r {
                     Ok(s) => then(s),
+                    Err(crate::data::archive::ArchiveError::NeedsPassword) => ask(None),
+                    Err(crate::data::archive::ArchiveError::WrongPassword) => ask(Some(t("Wrong password"))),
+                    Err(crate::data::archive::ArchiveError::Damaged) => me.toast(t("This file is damaged or incomplete")),
                     Err(crate::data::archive::ArchiveError::NotALibrary) => me.toast(t("That isn't a LumenCtrl library file")),
                     Err(e) => me.toast(&f("Couldn't read the file: {x}", &[("x", &crate::plain::cause(&e.to_string()))])),
                 }
@@ -826,12 +830,12 @@ impl App {
         );
     }
 
-    pub fn import_library(&self, src: PathBuf) {
+    pub fn import_library(&self, src: PathBuf, password: Option<String>) {
         self.busy(Some(t("Importing library…")));
         let progress = self.progress();
         let me = self.clone();
         spawn(
-            move || crate::data::archive::import(&src, &|n, _| progress.set(f("Importing library · {x} files", &[("x", &n)])), &AtomicBool::new(false)),
+            move || crate::data::archive::import(&src, password.as_deref(), &|n, _| progress.set(f("Importing library · {x} files", &[("x", &n)])), &AtomicBool::new(false)),
             move |r| {
                 me.busy(None);
                 match r {

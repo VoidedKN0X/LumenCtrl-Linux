@@ -31,6 +31,7 @@ use serde_json::{Value, json};
 use crate::data::catalog::library_file_id;
 use crate::data::luts::{self, LutInfo};
 use crate::data::paths;
+use crate::data::protected::{self, Opening, Problem, Sealing};
 use crate::data::user_presets::{self, UserPresets};
 
 pub const FORMAT: &str = "lumen-library";
@@ -71,6 +72,11 @@ pub struct ImportResult {
 pub enum ArchiveError {
     /// Not a LumenCtrl library file.
     NotALibrary,
+    /// Protected, and no password was given.
+    NeedsPassword,
+    WrongPassword,
+    /// A protected file that was changed or cut off.
+    Damaged,
     Cancelled,
     Io(String),
 }
@@ -79,6 +85,9 @@ impl std::fmt::Display for ArchiveError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             ArchiveError::NotALibrary => write!(f, "{}", crate::i18n::t("Not a LumenCtrl library file")),
+            ArchiveError::NeedsPassword => write!(f, "{}", crate::i18n::t("This library file is protected. Type the password it was exported with.")),
+            ArchiveError::WrongPassword => write!(f, "{}", crate::i18n::t("Wrong password")),
+            ArchiveError::Damaged => write!(f, "{}", crate::i18n::t("This file is damaged or incomplete")),
             ArchiveError::Cancelled => write!(f, "{}", crate::i18n::t("Cancelled")),
             ArchiveError::Io(e) => write!(f, "{e}"),
         }
@@ -89,6 +98,11 @@ impl std::error::Error for ArchiveError {}
 
 impl From<io::Error> for ArchiveError {
     fn from(e: io::Error) -> Self {
+        match protected::problem_of(&e) {
+            Some(Problem::WrongPassword) => return ArchiveError::WrongPassword,
+            Some(Problem::Damaged) => return ArchiveError::Damaged,
+            None => {}
+        }
         if e.kind() == io::ErrorKind::Interrupted { ArchiveError::Cancelled } else { ArchiveError::Io(e.to_string()) }
     }
 }
@@ -99,9 +113,40 @@ fn cancelled() -> io::Error {
 
 // ------------------------------------------------------------------------------------------ export
 
-/// Writes the whole library to `dest`. `progress` gets (files done, files in total). A cancelled
+/// Where the ZIP goes: the file itself, or sealed with a password on the way (never written as an
+/// ordinary ZIP first).
+enum Sink {
+    Plain(std::fs::File),
+    Sealed(Box<Sealing<std::fs::File>>),
+}
+
+impl Sink {
+    fn finish(self) -> io::Result<std::fs::File> {
+        match self {
+            Sink::Plain(f) => Ok(f),
+            Sink::Sealed(s) => s.finish(),
+        }
+    }
+}
+
+impl Write for Sink {
+    fn write(&mut self, b: &[u8]) -> io::Result<usize> {
+        match self {
+            Sink::Plain(f) => f.write(b),
+            Sink::Sealed(s) => s.write(b),
+        }
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        match self {
+            Sink::Plain(f) => f.flush(),
+            Sink::Sealed(s) => s.flush(),
+        }
+    }
+}
+
+/// Writes the whole library to `dest`, protected when there's a `password`. `progress` gets (files done, files in total). A cancelled
 /// or failed export leaves no file behind. Call off the main thread.
-pub fn export(dest: &Path, progress: &dyn Fn(usize, usize), cancel: &AtomicBool) -> Result<(), ArchiveError> {
+pub fn export(dest: &Path, password: Option<&str>, progress: &dyn Fn(usize, usize), cancel: &AtomicBool) -> Result<(), ArchiveError> {
     let lib = paths::library_dir();
     let mut files: Vec<PathBuf> = std::fs::read_dir(&lib)?
         .flatten()
@@ -120,7 +165,12 @@ pub fn export(dest: &Path, progress: &dyn Fn(usize, usize), cancel: &AtomicBool)
 
     let tmp = PathBuf::from(format!("{}.part", dest.display()));
     let r = (|| -> Result<(), ArchiveError> {
-        let mut zip = ZipWriter::new(BufWriter::with_capacity(BUF, std::fs::File::create(&tmp)?));
+        let file = std::fs::File::create(&tmp)?;
+        let sink = match password {
+            Some(p) => Sink::Sealed(Box::new(Sealing::new(file, p)?)),
+            None => Sink::Plain(file),
+        };
+        let mut zip = ZipWriter::new(BufWriter::with_capacity(BUF, sink));
         let manifest = json!({"format": FORMAT, "version": 1, "created": crate::data::catalog::now_ms(), "photos": photos});
         zip.add(MANIFEST, None, &mut serde_json::to_string_pretty(&manifest).unwrap_or_default().as_bytes(), cancel)?;
         let mut done = 0;
@@ -149,7 +199,7 @@ pub fn export(dest: &Path, progress: &dyn Fn(usize, usize), cancel: &AtomicBool)
         zip.add("luts/luts.json", None, &mut Value::Array(index).to_string().as_bytes(), cancel)?;
         let mut w = zip.finish()?;
         w.flush()?;
-        w.into_inner().map_err(|e| e.into_error())?.sync_all()?;
+        w.into_inner().map_err(|e| e.into_error())?.finish()?.sync_all()?;
         std::fs::rename(&tmp, dest)?;
         progress(total, total);
         Ok(())
@@ -243,12 +293,12 @@ fn json_array_len(text: &str) -> usize {
 }
 
 /// Reads what's in the file without changing anything. `NotALibrary` for anything else.
-pub fn inspect(src: &Path, cancel: &AtomicBool) -> Result<Summary, ArchiveError> {
+pub fn inspect(src: &Path, password: Option<&str>, cancel: &AtomicBool) -> Result<Summary, ArchiveError> {
     let existing = existing_ids(&paths::library_dir());
     let mut manifest = false;
     let mut photos = HashSet::new();
     let (mut albums, mut presets, mut luts, mut bytes) = (0, 0, 0, 0u64);
-    read_zip(src, cancel, &mut |name, input, _| {
+    read_zip(src, password, cancel, &mut |name, input, _| {
         match name {
             MANIFEST => manifest = manifest_ok(input),
             "library/albums.json" => albums = read_json(input, JSON_MAX).map(|s| json_array_len(&s)).unwrap_or(0),
@@ -278,7 +328,7 @@ pub fn inspect(src: &Path, cancel: &AtomicBool) -> Result<Summary, ArchiveError>
 /// staging folder and only moved into the library once the whole file was read, so a broken (or
 /// cancelled) file adds nothing. `progress` gets (library files staged, fraction of the file
 /// read). Call off the main thread.
-pub fn import(src: &Path, progress: &dyn Fn(usize, f32), cancel: &AtomicBool) -> Result<ImportResult, ArchiveError> {
+pub fn import(src: &Path, password: Option<&str>, progress: &dyn Fn(usize, f32), cancel: &AtomicBool) -> Result<ImportResult, ArchiveError> {
     let files_dir = paths::files_dir();
     let lib = paths::library_dir();
     let existing = existing_ids(&lib);
@@ -296,7 +346,7 @@ pub fn import(src: &Path, progress: &dyn Fn(usize, f32), cancel: &AtomicBool) ->
         let mut count = 0;
         let free = free_space(&files_dir);
         let mut written: i64 = 0;
-        read_zip(src, cancel, &mut |name, input, frac| {
+        read_zip(src, password, cancel, &mut |name, input, frac| {
             match name {
                 MANIFEST => manifest = manifest_ok(input),
                 "library/albums.json" => albums_json = Some(read_json(input, JSON_MAX)?),
@@ -832,11 +882,21 @@ fn bad(msg: &str) -> io::Error {
 
 /// Calls `on_entry(name, data, fraction of the file read)` for every file in the ZIP, in file
 /// order, the way ZipInputStream walks one; whatever `on_entry` leaves unread is skipped.
-/// A file that isn't a ZIP at all gives `NotALibrary`.
-fn read_zip(path: &Path, cancel: &AtomicBool, on_entry: &mut dyn FnMut(&str, &mut dyn Read, f32) -> io::Result<()>) -> Result<(), ArchiveError> {
-    let file = std::fs::File::open(path)?;
+/// A file that isn't a ZIP at all gives `NotALibrary`. A protected file is opened with `password` and
+/// checked to its very end, so one that was changed or cut off anywhere fails as a whole.
+fn read_zip(path: &Path, password: Option<&str>, cancel: &AtomicBool, on_entry: &mut dyn FnMut(&str, &mut dyn Read, f32) -> io::Result<()>) -> Result<(), ArchiveError> {
+    let mut file = std::fs::File::open(path)?;
     let total = file.metadata().map(|m| m.len()).unwrap_or(0).max(1);
-    let mut src = Src { r: file, buf: vec![0u8; BUF * 2], pos: 0, len: 0, eof: false, taken: 0 };
+    let mut head = vec![];
+    Read::by_ref(&mut file).take(16).read_to_end(&mut head)?;
+    io::Seek::rewind(&mut file)?;
+    let is_protected = protected::is_protected(&head);
+    let input: Box<dyn Read> = match password {
+        _ if !is_protected => Box::new(file),
+        None => return Err(ArchiveError::NeedsPassword),
+        Some(p) => Box::new(Opening::new(file, p)?),
+    };
+    let mut src = Src { r: input, buf: vec![0u8; BUF * 2], pos: 0, len: 0, eof: false, taken: 0 };
     let mut first = true;
     loop {
         if cancel.load(Ordering::Relaxed) {
@@ -925,6 +985,10 @@ fn read_zip(path: &Path, cancel: &AtomicBool, on_entry: &mut dyn FnMut(&str, &mu
             return Err(bad("ZIP entry is damaged (CRC or size mismatch)").into());
         }
     }
+    // The ZIP reader stops at the ZIP's index; read on so the last protected chunk is checked too.
+    if is_protected {
+        io::copy(&mut src.r, &mut io::sink())?;
+    }
     Ok(())
 }
 
@@ -955,7 +1019,7 @@ mod tests {
         z.add("big.bin", Some(0), &mut &big[..], &no).unwrap();
         z.finish().unwrap();
         let mut got = vec![];
-        read_zip(&p, &no, &mut |n, r, _| {
+        read_zip(&p, None, &no, &mut |n, r, _| {
             let mut v = vec![];
             r.read_to_end(&mut v)?;
             got.push((n.to_string(), v));
@@ -968,10 +1032,10 @@ mod tests {
         let at = bytes.windows(7).position(|w| w == b"big.bin").unwrap() + 7 + 100;
         bytes[at] ^= 0x55;
         std::fs::write(&p, &bytes).unwrap();
-        assert!(read_zip(&p, &no, &mut |_, r, _| skip_counting(r).map(|_| ())).is_err());
+        assert!(read_zip(&p, None, &no, &mut |_, r, _| skip_counting(r).map(|_| ())).is_err());
         // Not a ZIP at all.
         std::fs::write(&p, b"just text, not a zip").unwrap();
-        assert!(matches!(read_zip(&p, &no, &mut |_, _, _| Ok(())), Err(ArchiveError::NotALibrary)));
+        assert!(matches!(read_zip(&p, None, &no, &mut |_, _, _| Ok(())), Err(ArchiveError::NotALibrary)));
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -1010,15 +1074,15 @@ mod tests {
         luts::add(lut, "Look").unwrap();
         let zip = root.join("lib.zip");
         let steps = std::cell::Cell::new(0);
-        export(&zip, &|_, _| steps.set(steps.get() + 1), &no).unwrap();
+        export(&zip, None, &|_, _| steps.set(steps.get() + 1), &no).unwrap();
         assert!(steps.get() >= 3);
         assert!(!PathBuf::from(format!("{}.part", zip.display())).exists());
 
         // Into the empty library B.
         with_data_dir(&b);
-        let s = inspect(&zip, &no).unwrap();
+        let s = inspect(&zip, None, &no).unwrap();
         assert_eq!((s.photos, s.already_here, s.albums, s.presets, s.luts), (2, 0, 1, 1, 1));
-        let r = import(&zip, &|_, _| {}, &no).unwrap();
+        let r = import(&zip, None, &|_, _| {}, &no).unwrap();
         assert_eq!(r, ImportResult { photos: 2, albums: 1, presets: 1, luts: 1 });
         let cb = Catalog::at(paths::library_dir(), root.join("thumbs-b"));
         let pb = cb.photo(&ids[0]);
@@ -1031,16 +1095,35 @@ mod tests {
         assert!(!paths::files_dir().join("import-staging").exists());
 
         // Twice: nothing more.
-        let s = inspect(&zip, &no).unwrap();
+        let s = inspect(&zip, None, &no).unwrap();
         assert_eq!(s.already_here, 2);
-        let r = import(&zip, &|_, _| {}, &no).unwrap();
+        let r = import(&zip, None, &|_, _| {}, &no).unwrap();
         assert_eq!(r, ImportResult { photos: 0, albums: 0, presets: 0, luts: 0 });
         assert_eq!(cb.photos().len(), 2);
+
+        // With a password: only that password opens it, and a file cut short adds nothing.
+        with_data_dir(&a);
+        let enc = root.join("lib.zip.enc");
+        export(&enc, Some("only for tests"), &|_, _| {}, &no).unwrap();
+        let bytes = std::fs::read(&enc).unwrap();
+        assert!(protected::is_protected(&bytes));
+        assert!(!bytes.windows(MANIFEST.len()).any(|w| w == MANIFEST.as_bytes()));
+        let c = root.join("c");
+        std::fs::create_dir_all(&c).unwrap();
+        with_data_dir(&c);
+        assert!(matches!(inspect(&enc, None, &no), Err(ArchiveError::NeedsPassword)));
+        assert!(matches!(inspect(&enc, Some("something else"), &no), Err(ArchiveError::WrongPassword)));
+        let short = root.join("short.zip.enc");
+        std::fs::write(&short, &bytes[..bytes.len() - 1]).unwrap();
+        assert!(import(&short, Some("only for tests"), &|_, _| {}, &no).is_err());
+        assert!(existing_ids(&paths::library_dir()).is_empty());
+        assert_eq!(inspect(&enc, Some("only for tests"), &no).unwrap().photos, 2);
+        assert_eq!(import(&enc, Some("only for tests"), &|_, _| {}, &no).unwrap().photos, 2);
 
         // A cancelled export leaves nothing.
         let yes = AtomicBool::new(true);
         let z2 = root.join("cancel.zip");
-        assert!(matches!(export(&z2, &|_, _| {}, &yes), Err(ArchiveError::Cancelled)));
+        assert!(matches!(export(&z2, None, &|_, _| {}, &yes), Err(ArchiveError::Cancelled)));
         assert!(!z2.exists() && !PathBuf::from(format!("{}.part", z2.display())).exists());
         crate::unhook!("LUMENCTRL_DATA");
         let _ = std::fs::remove_dir_all(&root);
@@ -1066,7 +1149,7 @@ mod tests {
         z.add("luts/../../x.lut", None, &mut &b"x"[..], &no).unwrap();
         z.add(&format!("library/{id}.json"), None, &mut &b"{}"[..], &no).unwrap(); // no original: left out
         z.finish().unwrap();
-        let r = import(&zip, &|_, _| {}, &no).unwrap();
+        let r = import(&zip, None, &|_, _| {}, &no).unwrap();
         assert_eq!(r.photos, 0);
         let lib = paths::library_dir();
         assert_eq!(std::fs::read_dir(&lib).unwrap().count(), 0);
@@ -1076,8 +1159,8 @@ mod tests {
         let mut z = ZipWriter::new(std::fs::File::create(&z2).unwrap());
         z.add(&format!("library/{id}.img"), None, &mut &b"x"[..], &no).unwrap();
         z.finish().unwrap();
-        assert!(matches!(import(&z2, &|_, _| {}, &no), Err(ArchiveError::NotALibrary)));
-        assert!(matches!(inspect(&z2, &no), Err(ArchiveError::NotALibrary)));
+        assert!(matches!(import(&z2, None, &|_, _| {}, &no), Err(ArchiveError::NotALibrary)));
+        assert!(matches!(inspect(&z2, None, &no), Err(ArchiveError::NotALibrary)));
         assert_eq!(std::fs::read_dir(&lib).unwrap().count(), 0);
         crate::unhook!("LUMENCTRL_DATA");
         let _ = std::fs::remove_dir_all(&root);

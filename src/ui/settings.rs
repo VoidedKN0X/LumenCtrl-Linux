@@ -13,6 +13,7 @@ use adw::prelude::*;
 use gtk::glib;
 
 use crate::data::lock;
+use crate::data::protected;
 use crate::data::settings::{ExportFormat, LockTimeout, MetadataMode};
 use crate::i18n::{f, plural, t};
 use crate::rt;
@@ -257,7 +258,7 @@ pub fn open(app: &App) {
         let a = app.clone();
         let r = row(
             t("Export library"),
-            Some(t("Every photo and video with its edits, versions, ratings, albums, AI masks, music, your presets and LUTs, in one ZIP file. Not encrypted: keep it somewhere safe.")),
+            Some(t("Every photo and video with its edits, versions, ratings, albums, AI masks, music, your presets and LUTs, in one file. You choose a password to protect it.")),
             None,
         );
         let b = button(t("Export"), None, move |_| export_library(&a));
@@ -488,23 +489,79 @@ fn import_settings(app: &App) {
     });
 }
 
+/// First the password (or "Without a password", after a warning), then where to save it.
 fn export_library(app: &App) {
+    let d = adw::AlertDialog::new(Some(t("Export library")), Some(t("Choose a password for the file, at least 8 characters. Write it down: without it the file can't be opened, not even by you. Only LumenCtrl opens the file (Import library); it isn't an ordinary ZIP.")));
+    let col = gtk::Box::new(gtk::Orientation::Vertical, 12);
+    let first = gtk::PasswordEntry::builder().show_peek_icon(true).placeholder_text(t("Password")).build();
+    let second = gtk::PasswordEntry::builder().show_peek_icon(true).placeholder_text(t("Same password again")).build();
+    first.update_property(&[gtk::accessible::Property::Label(t("Password"))]);
+    second.update_property(&[gtk::accessible::Property::Label(t("Same password again"))]);
+    let hint = gtk::Label::builder().xalign(0.0).wrap(true).css_classes(["error"]).visible(false).build();
+    let plain = button(t("Without a password"), None, |_| {});
+    col.append(&first);
+    col.append(&second);
+    col.append(&hint);
+    col.append(&plain);
+    d.set_extra_child(Some(&col));
+    d.add_responses(&[("cancel", t("Cancel")), ("ok", t("Export"))]);
+    d.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
+    d.set_response_enabled("ok", false);
+    // "Export" once both are the same and long enough; what's missing shows under the fields.
+    let check = {
+        let (d, first, second, hint) = (d.downgrade(), first.clone(), second.clone(), hint.clone());
+        move || {
+            let (a, b) = (first.text(), second.text());
+            let short = a.chars().count() < protected::MIN_PASSWORD;
+            let what = if !a.is_empty() && short {
+                Some(t("Use at least 8 characters"))
+            } else if !b.is_empty() && a != b {
+                Some(t("The passwords don't match"))
+            } else {
+                None
+            };
+            hint.set_label(what.unwrap_or_default());
+            hint.set_visible(what.is_some());
+            if let Some(d) = d.upgrade() {
+                d.set_response_enabled("ok", !short && a == b);
+            }
+        }
+    };
+    let c2 = check.clone();
+    first.connect_changed(move |_| c2());
+    second.connect_changed(move |_| check());
+    let (a, d2) = (app.clone(), d.downgrade());
+    plain.connect_clicked(move |_| {
+        if let Some(d) = d2.upgrade() {
+            d.close();
+        }
+        let a2 = a.clone();
+        confirm(a.window().widget(), t("Save it unprotected?"), t("The file will be an ordinary ZIP: anyone who gets it can see all your photos, videos and where they were taken. Only do this if you need to open it with another program."), t("Without a password"), true, move || save_library(&a2, None));
+    });
+    let a = app.clone();
+    d.connect_response(Some("ok"), move |_, _| save_library(&a, Some(first.text().to_string())));
+    d.present(Some(app.window().widget()));
+}
+
+fn save_library(app: &App, password: Option<String>) {
     let date = glib::DateTime::now_local().ok().and_then(|d| d.format("%Y-%m-%d").ok()).map(|s| s.to_string()).unwrap_or_default();
-    let d = gtk::FileDialog::builder().title(t("Export library")).initial_name(format!("LumenCtrl-library-{date}.zip")).modal(true).build();
+    let name = format!("LumenCtrl-library-{date}.zip{}", if password.is_some() { protected::EXTENSION } else { "" });
+    let d = gtk::FileDialog::builder().title(t("Export library")).initial_name(name).modal(true).build();
     lock::expect_return();
     let a = app.clone();
     d.save(Some(app.window().widget()), gtk::gio::Cancellable::NONE, move |r| {
         if let Some(path) = r.ok().and_then(|f| f.path()) {
-            a.export_library(path);
+            a.export_library(path, password);
         }
     });
 }
 
 fn import_library(app: &App) {
     let filter = gtk::FileFilter::new();
-    filter.set_name(Some("ZIP"));
+    filter.set_name(Some("LumenCtrl"));
     filter.add_mime_type("application/zip");
     filter.add_suffix("zip");
+    filter.add_suffix("enc");
     let all = gtk::FileFilter::new();
     all.set_name(Some(t("All")));
     all.add_pattern("*");
@@ -515,15 +572,54 @@ fn import_library(app: &App) {
     lock::expect_return();
     let a = app.clone();
     d.open(Some(app.window().widget()), gtk::gio::Cancellable::NONE, move |r| {
-        let Some(path) = r.ok().and_then(|f| f.path()) else { return };
-        let a2 = a.clone();
-        a.inspect_library(path.clone(), move |sum| {
+        if let Some(path) = r.ok().and_then(|f| f.path()) {
+            read_library(&a, path, None);
+        }
+    });
+}
+
+/// Shows what's in the file and asks before importing; a protected file first asks for its password.
+fn read_library(app: &App, path: std::path::PathBuf, password: Option<String>) {
+    let (a, p, pw) = (app.clone(), path.clone(), password.clone());
+    let (a2, p2) = (app.clone(), path.clone());
+    app.inspect_library(
+        path,
+        password,
+        move |sum| {
             let body = f(
                 "{a} new photos and videos ({b} you already have are skipped), {c} albums, {d} presets and {e} LUTs, {g} MB. Only what's missing is added; nothing in your library is replaced or deleted.",
                 &[("a", &sum.new_photos()), ("b", &sum.already_here), ("c", &sum.albums), ("d", &sum.presets), ("e", &sum.luts), ("g", &format!("{:.1}", sum.bytes as f64 / 1e6))],
             );
-            let a3 = a2.clone();
-            confirm(a2.window().widget(), t("Import this library?"), &body, t("Import"), false, move || a3.import_library(path.clone()));
-        });
+            let a3 = a.clone();
+            confirm(a.window().widget(), t("Import this library?"), &body, t("Import"), false, move || a3.import_library(p.clone(), pw.clone()));
+        },
+        move |wrong| ask_library_password(&a2, p2, wrong),
+    );
+}
+
+fn ask_library_password(app: &App, path: std::path::PathBuf, wrong: Option<&'static str>) {
+    let d = adw::AlertDialog::new(Some(t("Import library")), Some(t("This library file is protected. Type the password it was exported with.")));
+    let col = gtk::Box::new(gtk::Orientation::Vertical, 12);
+    let pw = gtk::PasswordEntry::builder().show_peek_icon(true).placeholder_text(t("Password")).activates_default(true).build();
+    pw.update_property(&[gtk::accessible::Property::Label(t("Password"))]);
+    col.append(&pw);
+    if let Some(w) = wrong {
+        col.append(&gtk::Label::builder().label(w).xalign(0.0).wrap(true).css_classes(["error"]).build());
+    }
+    d.set_extra_child(Some(&col));
+    d.add_responses(&[("cancel", t("Cancel")), ("ok", t("Open"))]);
+    d.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
+    d.set_default_response(Some("ok"));
+    d.set_response_enabled("ok", false);
+    let d2 = d.downgrade();
+    pw.connect_changed(move |e| {
+        if let Some(d) = d2.upgrade() {
+            d.set_response_enabled("ok", !e.text().is_empty());
+        }
     });
+    let a = app.clone();
+    let field = pw.clone();
+    d.connect_response(Some("ok"), move |_, _| read_library(&a, path.clone(), Some(field.text().to_string())));
+    d.present(Some(app.window().widget()));
+    pw.grab_focus();
 }

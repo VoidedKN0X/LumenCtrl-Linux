@@ -5,20 +5,50 @@
   <project_license>GPL-3.0-only</project_license>
   <name>LumenCtrl</name>
   <summary>Private, offline photo and video editor</summary>
+  <summary xml:lang="nl">Private, offline foto- en video-editor</summary>
+  <summary xml:lang="fr">Éditeur de photos et de vidéos privé et hors ligne</summary>
+  <summary xml:lang="de">Privater Offline-Editor für Fotos und Videos</summary>
   <developer id="com.vknxworks">
     <name>VKNXWorks</name>
   </developer>
   <description>
     <p>LumenCtrl is a private, offline photo and video editor. Every change is non-destructive: the original stays untouched and your edit is a small settings file beside it. The develop shader runs on the phone's GPU, and its AI masks and denoise run on the phone too.</p>
+    <p xml:lang="nl">LumenCtrl is een private, offline foto- en video-editor. Elke wijziging laat het origineel ongemoeid: je bewerking is een klein bestand met instellingen ernaast. Het ontwikkelen gebeurt op de GPU van de telefoon, en ook de AI-maskers en ruisonderdrukking draaien op de telefoon.</p>
+    <p xml:lang="fr">LumenCtrl est un éditeur de photos et de vidéos privé et hors ligne. Chaque modification est non destructive : l'original reste intact et votre retouche est un petit fichier de réglages à côté. Le développement se fait sur le GPU du téléphone, et ses masques et sa réduction du bruit par IA tournent aussi sur le téléphone.</p>
+    <p xml:lang="de">LumenCtrl ist ein privater Offline-Editor für Fotos und Videos. Jede Änderung ist zerstörungsfrei: Das Original bleibt unberührt, deine Bearbeitung ist eine kleine Datei mit Einstellungen daneben. Entwickelt wird auf der GPU des Telefons, und auch die KI-Masken und die Entrauschung laufen auf dem Telefon.</p>
     <p>It is the Linux version of LumenCtrl for Android, and it never goes online.</p>
+    <p xml:lang="nl">Het is de Linux-versie van LumenCtrl voor Android, en het gaat nooit online.</p>
+    <p xml:lang="fr">C'est la version Linux de LumenCtrl pour Android, et il ne va jamais en ligne.</p>
+    <p xml:lang="de">Es ist die Linux-Version von LumenCtrl für Android und geht nie online.</p>
     <ul>
       <li>Non-destructive editing with every develop tool</li>
+      <li xml:lang="nl">Bewerken met alle ontwikkelgereedschappen, het origineel blijft bewaard</li>
+      <li xml:lang="fr">Retouche non destructive avec tous les outils de développement</li>
+      <li xml:lang="de">Zerstörungsfreie Bearbeitung mit allen Entwicklungswerkzeugen</li>
       <li>Masks, and offline AI masks and denoise</li>
+      <li xml:lang="nl">Maskers, en offline AI-maskers en ruisonderdrukking</li>
+      <li xml:lang="fr">Masques, et masques et réduction du bruit par IA hors ligne</li>
+      <li xml:lang="de">Masken sowie Offline-KI-Masken und Entrauschung</li>
       <li>Heal, clone and object removal</li>
+      <li xml:lang="nl">Retoucheren, klonen en objecten verwijderen</li>
+      <li xml:lang="fr">Correction, clonage et suppression d'objets</li>
+      <li xml:lang="de">Reparieren, Klonen und Entfernen von Objekten</li>
       <li>Crop, text and drawing</li>
+      <li xml:lang="nl">Bijsnijden, tekst en tekenen</li>
+      <li xml:lang="fr">Recadrage, texte et dessin</li>
+      <li xml:lang="de">Zuschneiden, Text und Zeichnen</li>
       <li>Presets, LUTs and HDR</li>
+      <li xml:lang="nl">Voorinstellingen, LUT's en HDR</li>
+      <li xml:lang="fr">Préréglages, LUT et HDR</li>
+      <li xml:lang="de">Vorgaben, LUTs und HDR</li>
       <li>Video editing</li>
+      <li xml:lang="nl">Video's bewerken</li>
+      <li xml:lang="fr">Montage vidéo</li>
+      <li xml:lang="de">Videobearbeitung</li>
       <li>A library with import and export</li>
+      <li xml:lang="nl">Een bibliotheek met import en export</li>
+      <li xml:lang="fr">Une bibliothèque avec import et export</li>
+      <li xml:lang="de">Eine Bibliothek mit Import und Export</li>
     </ul>
   </description>
   <launchable type="desktop-id">com.vknxworks.LumenCtrl.desktop</launchable>

@@ -7,6 +7,7 @@ pub mod guard;
 pub mod lock;
 pub mod luts;
 pub mod paths;
+pub mod protected;
 pub mod reset;
 pub mod settings;
 pub mod user_presets;

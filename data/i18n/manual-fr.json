@@ -34,5 +34,17 @@
 "Not enough free space on the phone": "Pas assez d'espace libre sur le téléphone",
  "Up to {x} spots per photo": "Jusqu'à {x} taches par photo",
  "Up to {x} masks per photo": "Jusqu'à {x} masques par photo",
- "Up to {x} AI masks per photo": "Jusqu'à {x} masques IA par photo"
+ "Up to {x} AI masks per photo": "Jusqu'à {x} masques IA par photo",
+ "Choose a password for the file, at least 8 characters. Write it down: without it the file can't be opened, not even by you. Only LumenCtrl opens the file (Import library); it isn't an ordinary ZIP.": "Choisissez un mot de passe pour le fichier, au moins 8 caractères. Notez-le : sans lui, le fichier ne peut pas être ouvert, même par vous. Seul LumenCtrl ouvre ce fichier (Importer une bibliothèque) ; ce n'est pas un ZIP ordinaire.",
+ "Every photo and video with its edits, versions, ratings, albums, AI masks, music, your presets and LUTs, in one file. You choose a password to protect it.": "Chaque photo et vidéo avec ses retouches, versions, notes, albums, masques IA, musique, vos préréglages et LUT, dans un seul fichier. Vous choisissez un mot de passe pour le protéger.",
+ "Password": "Mot de passe",
+ "Same password again": "Même mot de passe à nouveau",
+ "Save it unprotected?": "Enregistrer sans protection ?",
+ "The file will be an ordinary ZIP: anyone who gets it can see all your photos, videos and where they were taken. Only do this if you need to open it with another program.": "Le fichier sera un ZIP ordinaire : toute personne qui l'obtient peut voir toutes vos photos et vidéos et où elles ont été prises. Ne le faites que si vous devez l'ouvrir avec un autre programme.",
+ "The passwords don't match": "Les mots de passe ne correspondent pas",
+ "This file is damaged or incomplete": "Ce fichier est endommagé ou incomplet",
+ "This library file is protected. Type the password it was exported with.": "Ce fichier de bibliothèque est protégé. Saisissez le mot de passe utilisé lors de l'exportation.",
+ "Use at least 8 characters": "Utilisez au moins 8 caractères",
+ "Without a password": "Sans mot de passe",
+ "Wrong password": "Mot de passe incorrect"
 }

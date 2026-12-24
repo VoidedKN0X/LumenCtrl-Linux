@@ -34,5 +34,17 @@
 "Not enough free space on the phone": "Niet genoeg vrije ruimte op de telefoon",
  "Up to {x} spots per photo": "Maximaal {x} vlekken per foto",
  "Up to {x} masks per photo": "Maximaal {x} maskers per foto",
- "Up to {x} AI masks per photo": "Maximaal {x} AI-maskers per foto"
+ "Up to {x} AI masks per photo": "Maximaal {x} AI-maskers per foto",
+ "Choose a password for the file, at least 8 characters. Write it down: without it the file can't be opened, not even by you. Only LumenCtrl opens the file (Import library); it isn't an ordinary ZIP.": "Kies een wachtwoord voor het bestand, minstens 8 tekens. Schrijf het op: zonder kan het bestand niet geopend worden, ook niet door jou. Alleen LumenCtrl opent het bestand (Bibliotheek importeren); het is geen gewone ZIP.",
+ "Every photo and video with its edits, versions, ratings, albums, AI masks, music, your presets and LUTs, in one file. You choose a password to protect it.": "Elke foto en video met bewerkingen, versies, beoordelingen, albums, AI-maskers, muziek, je presets en LUTs, in één bestand. Je kiest een wachtwoord om het te beveiligen.",
+ "Password": "Wachtwoord",
+ "Same password again": "Hetzelfde wachtwoord nog eens",
+ "Save it unprotected?": "Onbeveiligd bewaren?",
+ "The file will be an ordinary ZIP: anyone who gets it can see all your photos, videos and where they were taken. Only do this if you need to open it with another program.": "Het bestand wordt een gewone ZIP: iedereen die het krijgt, kan al je foto's en video's zien en waar ze genomen zijn. Doe dit alleen als je het met een ander programma moet openen.",
+ "The passwords don't match": "De wachtwoorden komen niet overeen",
+ "This file is damaged or incomplete": "Dit bestand is beschadigd of onvolledig",
+ "This library file is protected. Type the password it was exported with.": "Dit bibliotheekbestand is beveiligd. Typ het wachtwoord waarmee het geëxporteerd is.",
+ "Use at least 8 characters": "Gebruik minstens 8 tekens",
+ "Without a password": "Zonder wachtwoord",
+ "Wrong password": "Verkeerd wachtwoord"
 }
