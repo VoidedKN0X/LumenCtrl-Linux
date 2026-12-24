@@ -629,5 +629,8 @@
 "This library file is protected. Type the password it was exported with.": "Ce fichier de bibliothèque est protégé. Saisissez le mot de passe utilisé lors de l'exportation.",
 "Use at least 8 characters": "Utilisez au moins 8 caractères",
 "Without a password": "Sans mot de passe",
-"Wrong password": "Mot de passe incorrect"
+"Wrong password": "Mot de passe incorrect",
+"This phone's keyring didn't answer, so the PIN couldn't be checked. Try again.": "Le trousseau de clés de ce téléphone n'a pas répondu, le code PIN n'a donc pas pu être vérifié. Réessayez.",
+"This phone's keyring didn't answer, so the lock is still on. Try again.": "Le trousseau de clés de ce téléphone n'a pas répondu, le verrouillage est donc toujours actif. Réessayez.",
+"What this phone kept to check your PIN with is gone, so no PIN can be checked. Your PIN isn't wrong. \"Forgot PIN?\" starts over.": "Ce que ce téléphone gardait pour vérifier votre code a disparu : aucun code ne peut plus être vérifié. Votre code n'est pas faux. « Code PIN oublié ? » permet de recommencer."
 }

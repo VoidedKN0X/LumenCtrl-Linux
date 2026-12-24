@@ -61,7 +61,9 @@ pub async fn run() -> bool {
     }
     test_kill("erased");
     Settings::load().reset_all();
-    lock::reset().await;
+    if !lock::reset().await {
+        return false;
+    }
     test_kill("unlocked");
     cancel();
     true
