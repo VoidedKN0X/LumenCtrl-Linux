@@ -39,6 +39,8 @@ struct Show {
     play: gtk::Button,
     timer: RefCell<Option<glib::SourceId>>,
     alive: Cell<bool>,
+    /// In front of you: not behind the app lock or another app.
+    seen: Cell<bool>,
 }
 
 impl Show {
@@ -99,7 +101,7 @@ impl Show {
         if let Some(s) = self.timer.borrow_mut().take() {
             s.remove();
         }
-        if !self.playing.get() || self.ids.len() < 2 || !self.alive.get() {
+        if !self.seen.get() || !self.playing.get() || self.ids.len() < 2 || !self.alive.get() {
             return;
         }
         let me = Rc::downgrade(self);
@@ -147,7 +149,7 @@ pub fn open(app: &App, ids: Vec<String>) {
         counter: counter.clone(),
         play: play.clone(),
         timer: RefCell::new(None),
-        alive: Cell::new(true),
+        alive: Cell::new(true), seen: Cell::new(false),
     });
 
     // Controls (top row).
@@ -244,6 +246,15 @@ pub fn open(app: &App, ids: Vec<String>) {
                 s.remove();
             }
             w.unfullscreen();
+        });
+    }
+    {
+        let sh = Rc::downgrade(&show);
+        crate::ui::in_front::watch(&stack, move |on| {
+            if let Some(sh) = sh.upgrade() {
+                sh.seen.set(on);
+                sh.schedule();
+            }
         });
     }
     app.window().push(&page);

@@ -7,6 +7,7 @@ pub mod export_sheet;
 pub mod widgets;
 pub mod library;
 pub mod cover;
+pub mod in_front;
 pub mod lock;
 pub mod preview;
 pub mod settings;
