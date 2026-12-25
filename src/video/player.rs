@@ -6,11 +6,13 @@
 //! every decoded frame (upright RGBA, ≤ 1280 px like VideoRenderer) to a callback on the GTK main
 //! thread, where the editor draws it through the develop shader.
 //!
-//! Lives on the GTK main thread (uses the default main context for its timer and frame delivery).
+//! [`Player`] lives on the GTK main thread; GStreamer is only told things on a thread of its own. Opening, pausing
+//! and closing the phone's sound output is part of that, and a sound service that doesn't answer (just restarted, or
+//! stuck) holds such a call for as long as it likes: the editor and its Close button may not wait for it.
 
-use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
-use std::rc::{Rc, Weak};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, Ordering::SeqCst};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -28,12 +30,42 @@ pub const PREVIEW_EDGE: u32 = 1280;
 /// How often the trim loop and the music are kept in step (Android: 40 ms).
 const TICK: Duration = Duration::from_millis(40);
 
+/// How long the first frame may take before the sound output is left out.
+const PATIENCE: gst::ClockTime = gst::ClockTime::from_seconds(if cfg!(test) { 2 } else { 8 });
+
 pub struct Player {
-    inner: Rc<RefCell<Inner>>,
-    tick: Option<glib::SourceId>,
-    alive: Rc<Cell<bool>>,
+    tx: Sender<Do>,
+    shared: Arc<Shared>,
+    info: VideoInfo,
 }
 
+enum Do {
+    Edit(Box<VideoEdit>),
+    Play,
+    Pause,
+    Seek(i64),
+}
+
+/// What reaches the main thread.
+pub enum Say {
+    /// The position (ms), every 40 ms while playing.
+    At(i64),
+    /// The sound service doesn't answer: the video plays without sound.
+    NoSound,
+}
+
+#[derive(Default)]
+struct Shared {
+    playing: AtomicBool,
+    pos: AtomicI64,
+    /// Things asked that aren't done yet: until then the position is what was asked for.
+    waiting: AtomicU32,
+    /// The player is closed: no more frames.
+    closed: AtomicBool,
+    error: Mutex<Option<String>>,
+}
+
+/// The pipelines, on the player's thread.
 struct Inner {
     path: PathBuf,
     info: VideoInfo,
@@ -44,65 +76,42 @@ struct Inner {
     playing: bool,
     /// Rate the video pipeline was last seeked with.
     rate: f64,
-    error: Option<String>,
-    on_tick: Option<Box<dyn Fn(i64)>>,
+    shared: Arc<Shared>,
+    say: async_channel::Sender<Say>,
 }
+
+type Deliver = Arc<dyn Fn(gst::Sample) + Send + Sync>;
 
 impl Player {
     /// Opens `path` for preview; frames (upright, long edge ≤ `max_edge`) go to `on_frame` on the
-    /// main thread. Starts paused at the beginning; call [`Player::set_edit`] with the clip's edit.
-    pub fn new(path: &Path, max_edge: u32, on_frame: impl Fn(Rgba) + 'static) -> Result<Player, String> {
-        Self::with_audio_sink(path, max_edge, on_frame, None)
+    /// main thread, and [`Say`] to `on_say`. Starts paused at the beginning; call [`Player::set_edit`] with the edit.
+    pub fn new(path: &Path, max_edge: u32, on_frame: impl Fn(Rgba) + 'static, on_say: impl Fn(Say) + 'static) -> Result<Player, String> {
+        Self::with_audio_sink(path, max_edge, on_frame, on_say, None)
     }
 
     /// `audio_sink`: element name for sound output (None = autoaudiosink; tests use fakesink).
-    pub(crate) fn with_audio_sink(path: &Path, max_edge: u32, on_frame: impl Fn(Rgba) + 'static, audio_sink: Option<&'static str>) -> Result<Player, String> {
+    pub(crate) fn with_audio_sink(path: &Path, max_edge: u32, on_frame: impl Fn(Rgba) + 'static, on_say: impl Fn(Say) + 'static, audio_sink: Option<&'static str>) -> Result<Player, String> {
         super::init()?;
         let info = probe(path).ok_or_else(|| crate::i18n::t("Can't read a frame from this video").to_string())?;
         let (uw, uh) = info.upright();
         let (w, h) = work_size(uw, uh, max_edge);
 
-        // Video sink: upright RGBA of the working size into an appsink, latest frame wins.
-        let bin = gst::Bin::new();
-        let chain = upright_rgba_chain(info.orientation, w, h)?;
-        let sink = gst_app::AppSink::builder().sync(true).max_buffers(1).drop(true).enable_last_sample(false).build();
-        bin.add_many(&chain).map_err(|e| e.to_string())?;
-        bin.add(&sink).map_err(|e| e.to_string())?;
-        let mut all = chain.clone();
-        all.push(sink.clone().upcast());
-        gst::Element::link_many(&all).map_err(|e| e.to_string())?;
-        let ghost = gst::GhostPad::with_target(&chain[0].static_pad("sink").unwrap()).map_err(|e| e.to_string())?;
-        bin.add_pad(&ghost).map_err(|e| e.to_string())?;
-
         let slot: Arc<Mutex<Option<Rgba>>> = Arc::default();
         let (tx, rx) = async_channel::bounded::<()>(1);
-        let deliver = {
+        let deliver: Deliver = {
             let slot = slot.clone();
-            move |sample: gst::Sample| {
+            Arc::new(move |sample: gst::Sample| {
                 if let Some(img) = sample_to_rgba(&sample) {
                     *slot.lock().unwrap() = Some(img);
                     let _ = tx.try_send(());
                 }
-            }
+            })
         };
-        let d2 = deliver.clone();
-        sink.set_callbacks(
-            gst_app::AppSinkCallbacks::builder()
-                .new_sample(move |s| {
-                    deliver(s.pull_sample().map_err(|_| gst::FlowError::Eos)?);
-                    Ok(gst::FlowSuccess::Ok)
-                })
-                .new_preroll(move |s| {
-                    d2(s.pull_preroll().map_err(|_| gst::FlowError::Eos)?);
-                    Ok(gst::FlowSuccess::Ok)
-                })
-                .build(),
-        );
-        let alive = Rc::new(Cell::new(true));
-        let alive2 = alive.clone();
+        let shared = Arc::new(Shared::default());
+        let s = shared.clone();
         glib::MainContext::default().spawn_local(async move {
             while rx.recv().await.is_ok() {
-                if !alive2.get() {
+                if s.closed.load(SeqCst) {
                     break;
                 }
                 let f = slot.lock().unwrap().take();
@@ -111,127 +120,127 @@ impl Player {
                 }
             }
         });
-
-        let video = make_first_playbin()?;
-        let uri = glib::filename_to_uri(path, None).map_err(|e| e.to_string())?;
-        video.set_property("uri", uri.as_str());
-        video.set_property("video-sink", &bin);
-        if has_element("scaletempo") {
-            // Other speeds keep the pitch, like PlaybackParams.setSpeed.
-            video.set_property("audio-filter", make("scaletempo")?);
-        }
-        if let Some(s) = audio_sink {
-            video.set_property("audio-sink", audio_sink_element(s)?);
-        }
-        video.set_state(gst::State::Paused).map_err(|_| crate::i18n::t("Can't play this video").to_string())?;
-
-        let inner = Rc::new(RefCell::new(Inner {
-            path: path.to_path_buf(),
-            info,
-            video,
-            music: None,
-            audio_sink,
-            edit: VideoEdit::default(),
-            playing: false,
-            rate: 1.0,
-            error: None,
-            on_tick: None,
-        }));
-        let weak: Weak<RefCell<Inner>> = Rc::downgrade(&inner);
-        let tick = glib::timeout_add_local(TICK, move || match weak.upgrade() {
-            Some(i) => {
-                i.borrow_mut().tick();
-                glib::ControlFlow::Continue
+        let (say, says) = async_channel::bounded::<Say>(4);
+        let s = shared.clone();
+        glib::MainContext::default().spawn_local(async move {
+            while let Ok(m) = says.recv().await {
+                if s.closed.load(SeqCst) {
+                    break;
+                }
+                on_say(m);
             }
-            None => glib::ControlFlow::Break,
         });
-        Ok(Player { inner, tick: Some(tick), alive })
+
+        let video = pipeline(path, &info, (w, h), &deliver, audio_sink)?;
+        let (tx, rx) = channel::<Do>();
+        let mut inner = Inner { path: path.to_path_buf(), info: info.clone(), video, music: None, audio_sink, edit: VideoEdit::default(), playing: false, rate: 1.0, shared: shared.clone(), say };
+        std::thread::Builder::new()
+            .name("player".into())
+            .spawn(move || {
+                inner.open((w, h), &deliver);
+                inner.follow(&rx);
+                inner.close();
+            })
+            .map_err(|e| e.to_string())?;
+        Ok(Player { tx, shared, info })
+    }
+
+    fn tell(&self, d: Do) {
+        self.shared.waiting.fetch_add(1, SeqCst);
+        let _ = self.tx.send(d);
     }
 
     pub fn info(&self) -> VideoInfo {
-        self.inner.borrow().info.clone()
+        self.info.clone()
     }
     pub fn position_ms(&self) -> i64 {
-        self.inner.borrow().position_ms()
+        self.shared.pos.load(SeqCst)
     }
     pub fn is_playing(&self) -> bool {
-        self.inner.borrow().playing
+        self.shared.playing.load(SeqCst)
     }
     #[cfg(test)]
     /// The last playback error, if any.
     pub fn error(&self) -> Option<String> {
-        self.inner.borrow().error.clone()
-    }
-    /// Called every 40 ms while playing with the position (ms), for the playhead.
-    pub fn set_on_tick(&self, f: impl Fn(i64) + 'static) {
-        self.inner.borrow_mut().on_tick = Some(Box::new(f));
+        self.shared.error.lock().unwrap().clone()
     }
 
     /// Applies the clip's edit: trim, mute, speed, music and its volume (live while playing).
     pub fn set_edit(&self, edit: &VideoEdit) {
-        let mut i = self.inner.borrow_mut();
-        let old = std::mem::replace(&mut i.edit, edit.clone());
-        i.video.set_property("mute", edit.mute);
-        i.load_music();
-        if old.trim_start_ms != edit.trim_start_ms || old.trim_end_ms != edit.trim_end_ms || old.speed != edit.speed || old.music_id != edit.music_id {
-            let pos = i.position_ms();
-            let to = if pos >= i.trim_end() || pos < edit.trim_start_ms { edit.trim_start_ms } else { pos };
-            i.seek_video(to);
-            if i.playing {
-                i.start_music();
-            }
-        }
-        i.update_music_volume();
+        self.tell(Do::Edit(Box::new(edit.clone())));
     }
 
     pub fn play(&self) {
-        let mut i = self.inner.borrow_mut();
-        if i.playing {
-            return;
+        if !self.shared.playing.swap(true, SeqCst) {
+            self.tell(Do::Play);
         }
-        i.playing = true;
-        let pos = i.position_ms();
-        if pos >= i.trim_end() - 100 || pos < i.edit.trim_start_ms {
-            let to = i.edit.trim_start_ms;
-            i.seek_video(to);
-        } else {
-            i.seek_video(pos);
-        }
-        let _ = i.video.set_state(gst::State::Playing);
-        i.start_music();
     }
 
     pub fn pause(&self) {
-        let mut i = self.inner.borrow_mut();
-        i.playing = false;
-        let _ = i.video.set_state(gst::State::Paused);
-        if let Some((_, m)) = &i.music {
-            let _ = m.set_state(gst::State::Paused);
-        }
+        self.shared.playing.store(false, SeqCst);
+        self.tell(Do::Pause);
     }
 
     /// Seeks to `ms` (exact frame), keeping play / pause.
     pub fn seek(&self, ms: i64) {
-        let mut i = self.inner.borrow_mut();
-        i.seek_video(ms);
-        if i.playing {
-            i.start_music();
-        }
+        self.tell(Do::Seek(ms));
+        self.shared.pos.store(ms, SeqCst);
     }
 }
 
 impl Drop for Player {
     fn drop(&mut self) {
-        self.alive.set(false);
-        if let Some(t) = self.tick.take() {
-            t.remove();
-        }
-        let i = self.inner.borrow();
-        let _ = i.video.set_state(gst::State::Null);
-        if let Some((_, m)) = &i.music {
-            let _ = m.set_state(gst::State::Null);
-        }
+        // (The thread sees that nobody asks any more, and closes the pipelines.)
+        self.shared.closed.store(true, SeqCst);
     }
+}
+
+/// The video's playbin: frames to [deliver], sound to the phone or to [audio_sink].
+fn pipeline(path: &Path, info: &VideoInfo, (w, h): (u32, u32), deliver: &Deliver, audio_sink: Option<&str>) -> Result<gst::Element, String> {
+    // Video sink: upright RGBA of the working size into an appsink, latest frame wins.
+    let bin = gst::Bin::new();
+    let chain = upright_rgba_chain(info.orientation, w, h)?;
+    let sink = gst_app::AppSink::builder().sync(true).max_buffers(1).drop(true).enable_last_sample(false).build();
+    bin.add_many(&chain).map_err(|e| e.to_string())?;
+    bin.add(&sink).map_err(|e| e.to_string())?;
+    let mut all = chain.clone();
+    all.push(sink.clone().upcast());
+    gst::Element::link_many(&all).map_err(|e| e.to_string())?;
+    let ghost = gst::GhostPad::with_target(&chain[0].static_pad("sink").unwrap()).map_err(|e| e.to_string())?;
+    bin.add_pad(&ghost).map_err(|e| e.to_string())?;
+
+    let (d, d2) = (deliver.clone(), deliver.clone());
+    sink.set_callbacks(
+        gst_app::AppSinkCallbacks::builder()
+            .new_sample(move |s| {
+                d(s.pull_sample().map_err(|_| gst::FlowError::Eos)?);
+                Ok(gst::FlowSuccess::Ok)
+            })
+            .new_preroll(move |s| {
+                d2(s.pull_preroll().map_err(|_| gst::FlowError::Eos)?);
+                Ok(gst::FlowSuccess::Ok)
+            })
+            .build(),
+    );
+    let video = make_first_playbin()?;
+    let uri = glib::filename_to_uri(path, None).map_err(|e| e.to_string())?;
+    video.set_property("uri", uri.as_str());
+    video.set_property("video-sink", &bin);
+    if has_element("scaletempo") {
+        // Other speeds keep the pitch, like PlaybackParams.setSpeed.
+        video.set_property("audio-filter", make("scaletempo")?);
+    }
+    if let Some(s) = audio_sink {
+        video.set_property("audio-sink", audio_sink_element(s)?);
+    }
+    Ok(video)
+}
+
+/// Stops [e] for good on a thread of its own: a sound output that hangs may hold this for ever.
+fn let_go(e: gst::Element) {
+    std::thread::spawn(move || {
+        let _ = e.set_state(gst::State::Null);
+    });
 }
 
 fn make_first_playbin() -> Result<gst::Element, String> {
@@ -239,6 +248,15 @@ fn make_first_playbin() -> Result<gst::Element, String> {
 }
 
 fn audio_sink_element(name: &str) -> Result<gst::Element, String> {
+    #[cfg(test)]
+    if name == "hangs" {
+        let s = make("fakesink")?;
+        s.static_pad("sink").unwrap().add_probe(gst::PadProbeType::BUFFER, |_, _| {
+            std::thread::sleep(Duration::from_secs(20));
+            gst::PadProbeReturn::Ok
+        });
+        return Ok(s);
+    }
     let s = make(name)?;
     if s.has_property("sync") {
         s.set_property("sync", true);
@@ -247,6 +265,105 @@ fn audio_sink_element(name: &str) -> Result<gst::Element, String> {
 }
 
 impl Inner {
+    /// The first frame. When the sound output hangs, the video goes on without it.
+    fn open(&mut self, size: (u32, u32), deliver: &Deliver) {
+        let res = self.video.set_state(gst::State::Paused).and_then(|_| self.video.state(PATIENCE).0);
+        if res == Ok(gst::StateChangeSuccess::Async)
+            && !self.shared.closed.load(SeqCst)
+            && let Ok(v) = pipeline(&self.path, &self.info, size, deliver, Some("fakesink")) {
+                let_go(std::mem::replace(&mut self.video, v));
+                self.audio_sink = Some("fakesink");
+                let _ = self.video.set_state(gst::State::Paused).and_then(|_| self.video.state(PATIENCE).0);
+                let _ = self.say.try_send(Say::NoSound);
+            }
+    }
+
+    /// Does what it's told until the player is gone. Of the same thing asked several times in a row only the last.
+    fn follow(&mut self, rx: &Receiver<Do>) {
+        loop {
+            let first = if self.playing {
+                match rx.recv_timeout(TICK) {
+                    Ok(d) => Some(d),
+                    Err(RecvTimeoutError::Timeout) => None,
+                    Err(RecvTimeoutError::Disconnected) => return,
+                }
+            } else {
+                match rx.recv() {
+                    Ok(d) => Some(d),
+                    Err(_) => return,
+                }
+            };
+            let mut next = first;
+            while let Some(d) = next {
+                next = rx.try_recv().ok();
+                if self.shared.closed.load(SeqCst) {
+                    return;
+                }
+                if !matches!((&d, &next), (Do::Seek(_), Some(Do::Seek(_))) | (Do::Edit(_), Some(Do::Edit(_)))) {
+                    self.told(d);
+                }
+                self.shared.waiting.fetch_sub(1, SeqCst);
+            }
+            self.tick();
+        }
+    }
+
+    fn told(&mut self, d: Do) {
+        match d {
+            Do::Edit(e) => self.set_edit(*e),
+            Do::Play => self.play(),
+            Do::Pause => self.pause(),
+            Do::Seek(ms) => {
+                self.seek_video(ms);
+                if self.playing {
+                    self.start_music();
+                }
+            }
+        }
+    }
+
+    fn close(&mut self) {
+        if let Some((_, m)) = self.music.take() {
+            let_go(m);
+        }
+        let _ = self.video.set_state(gst::State::Null);
+    }
+
+    fn set_edit(&mut self, edit: VideoEdit) {
+        let old = std::mem::replace(&mut self.edit, edit);
+        self.video.set_property("mute", self.edit.mute);
+        self.load_music();
+        let e = &self.edit;
+        if old.trim_start_ms != e.trim_start_ms || old.trim_end_ms != e.trim_end_ms || old.speed != e.speed || old.music_id != e.music_id {
+            let (pos, start) = (self.position_ms(), e.trim_start_ms);
+            self.seek_video(if pos >= self.trim_end() || pos < start { start } else { pos });
+            if self.playing {
+                self.start_music();
+            }
+        }
+        self.update_music_volume();
+    }
+
+    fn play(&mut self) {
+        if self.playing {
+            return;
+        }
+        self.playing = true;
+        let pos = self.position_ms();
+        self.seek_video(if pos >= self.trim_end() - 100 || pos < self.edit.trim_start_ms { self.edit.trim_start_ms } else { pos });
+        let _ = self.video.set_state(gst::State::Playing);
+        self.start_music();
+    }
+
+    fn pause(&mut self) {
+        self.playing = false;
+        let _ = self.video.set_state(gst::State::Paused);
+        self.tell_position(self.position_ms(), 1);
+        if let Some((_, m)) = &self.music {
+            let _ = m.set_state(gst::State::Paused);
+        }
+    }
+
     fn trim_end(&self) -> i64 {
         self.edit.end(self.info.duration_ms.max(1))
     }
@@ -262,6 +379,7 @@ impl Inner {
         let pos = ms_pos.clamp(0, (end - 1).max(0));
         let _ = self.video.seek(rate, gst::SeekFlags::FLUSH | gst::SeekFlags::ACCURATE, gst::SeekType::Set, ms(pos), gst::SeekType::Set, ms(end));
         self.rate = rate;
+        self.tell_position(pos, 1);
     }
 
     /// Music position for a video position: it starts with the clip (trim) and plays at normal speed.
@@ -275,7 +393,7 @@ impl Inner {
             return;
         }
         if let Some((_, m)) = self.music.take() {
-            let _ = m.set_state(gst::State::Null);
+            let_go(m);
         }
         let Some(id) = want else { return };
         let Ok(m) = make_first_playbin() else { return };
@@ -320,6 +438,13 @@ impl Inner {
         }
     }
 
+    /// What's asked and not done yet has its own place already. ([`Self::told`] still counts what it's doing.)
+    fn tell_position(&self, pos: i64, doing: u32) {
+        if self.shared.waiting.load(SeqCst) <= doing {
+            self.shared.pos.store(pos, SeqCst);
+        }
+    }
+
     fn tick(&mut self) {
         let mut eos = false;
         if let Some(bus) = self.video.bus() {
@@ -327,8 +452,9 @@ impl Inner {
                 match msg.view() {
                     gst::MessageView::Eos(_) => eos = true,
                     gst::MessageView::Error(e) => {
-                        self.error = Some(e.error().to_string());
+                        *self.shared.error.lock().unwrap() = Some(e.error().to_string());
                         self.playing = false;
+                        self.shared.playing.store(false, SeqCst);
                     }
                     _ => {}
                 }
@@ -348,9 +474,8 @@ impl Inner {
             self.restart_loop();
         }
         self.update_music_volume();
-        if let Some(cb) = &self.on_tick {
-            cb(self.position_ms());
-        }
+        self.tell_position(self.position_ms(), 0);
+        let _ = self.say.try_send(Say::At(self.shared.pos.load(SeqCst)));
     }
 }
 
@@ -368,9 +493,11 @@ mod tests {
         testclip::make_music(&super::super::music_file(&f, id), 2);
         let ctx = glib::MainContext::default();
         let _g = ctx.acquire().unwrap();
+        use std::cell::RefCell;
+        use std::rc::Rc;
         let frames = Rc::new(RefCell::new(Vec::<(u32, u32)>::new()));
         let fr = frames.clone();
-        let p = Player::with_audio_sink(&f, 160, move |img| fr.borrow_mut().push((img.w, img.h)), Some("fakesink")).expect("player");
+        let p = Player::with_audio_sink(&f, 160, move |img| fr.borrow_mut().push((img.w, img.h)), |_| {}, Some("fakesink")).expect("player");
         let edit = VideoEdit { trim_start_ms: 1000, speed: 2.0, music_id: Some(id.into()), ..Default::default() };
         p.set_edit(&edit);
         p.play();
@@ -398,6 +525,25 @@ mod tests {
         }
         assert!((p.position_ms() - 1500).abs() < 100, "{}", p.position_ms());
         drop(p);
+        // A sound output that hangs: the video goes on without sound, and closing doesn't wait.
+        let said = Rc::new(std::cell::Cell::new(false));
+        let (s2, fr) = (said.clone(), frames.clone());
+        frames.borrow_mut().clear();
+        let p = Player::with_audio_sink(&f, 160, move |img| fr.borrow_mut().push((img.w, img.h)), move |m| if matches!(m, Say::NoSound) { s2.set(true) }, Some("hangs")).expect("player");
+        p.set_edit(&edit);
+        let t0 = std::time::Instant::now();
+        p.play();
+        p.pause();
+        p.play();
+        assert!(t0.elapsed() < Duration::from_millis(100));
+        while !(said.get() && p.position_ms() > 1300) && t0.elapsed() < Duration::from_secs(15) {
+            ctx.iteration(false);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(said.get() && !frames.borrow().is_empty() && p.position_ms() > 1300, "{} {}", said.get(), p.position_ms());
+        let t0 = std::time::Instant::now();
+        drop(p);
+        assert!(t0.elapsed() < Duration::from_millis(100));
         let _ = std::fs::remove_dir_all(d);
     }
 }

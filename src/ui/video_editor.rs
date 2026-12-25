@@ -36,7 +36,7 @@ use crate::model::params::{EditParams, Group};
 use crate::render::program::DrawOptions;
 use crate::ui::app::App;
 use crate::ui::preview::Preview;
-use crate::video::player::{PREVIEW_EDGE, Player};
+use crate::video::player::{PREVIEW_EDGE, Player, Say};
 
 #[allow(unused_imports)]
 pub use export::export_videos;
@@ -449,11 +449,22 @@ impl Ed {
 
         let p = self.params();
         // The player: frames into the preview; the playhead follows its ticks.
-        let w = self.weak();
+        let (w, w2) = (self.weak(), self.weak());
         match Player::new(&me.photo.original, PREVIEW_EDGE, move |frame| {
             if let Some(ed) = w.up() {
                 ed.0.got_frame.set(true);
                 ed.0.preview.set_image(Some(frame));
+            }
+        }, move |say| {
+            let Some(ed) = w2.up() else { return };
+            match say {
+                Say::At(pos) => {
+                    // (One from just before a pause or a seek is late.)
+                    if ed.is_playing() {
+                        ed.set_position(pos);
+                    }
+                }
+                Say::NoSound => ed.toast(t("This phone's sound service doesn't answer, so the video plays without sound.")),
             }
         }) {
             Ok(player) => {
@@ -462,13 +473,6 @@ impl Ed {
                 if info.has_audio() {
                     me.has_audio.set(true);
                 }
-                let w = self.weak();
-                // Called from inside the player (it is borrowed then): only note the position here.
-                player.set_on_tick(move |pos| {
-                    if let Some(ed) = w.up() {
-                        ed.set_position(pos);
-                    }
-                });
                 player.set_edit(&p.video);
                 player.seek(p.video.trim_start_ms);
                 me.player.replace(Some(player));
