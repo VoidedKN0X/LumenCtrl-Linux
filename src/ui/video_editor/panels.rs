@@ -958,6 +958,7 @@ fn video_panel(ed: &Ed) -> gtk::Box {
         let sw = gtk::Switch::builder().active(!v.mute).valign(gtk::Align::Center).tooltip_text(t("Sound")).build();
         let w = ed.weak();
         sw.connect_state_set(move |_, on| {
+            crate::haptic::haptic(crate::app_id(), if on { crate::haptic::ON } else { crate::haptic::OFF });
             if let Some(e) = w.up() {
                 // After the switch has finished its own handling.
                 glib::idle_add_local_once(move || video_edit(&e, if on { t("Unmute") } else { t("Mute") }, |v| v.mute = !on));

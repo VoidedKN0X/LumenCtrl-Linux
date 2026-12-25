@@ -164,14 +164,21 @@ pub fn show(app: &App, ids: Vec<String>) {
     {
         let (on, e) = (watermark_on.clone(), wm_entry.clone());
         wm_row.connect_active_notify(move |r| {
+        crate::haptic::haptic(crate::app_id(), if r.is_active() { crate::haptic::ON } else { crate::haptic::OFF });
             on.set(r.is_active());
             e.set_visible(r.is_active());
         });
     }
     let st = state.clone();
-    record_row.connect_active_notify(move |r| st.borrow_mut().embed_edit_record = r.is_active());
+    record_row.connect_active_notify(move |r| {
+            crate::haptic::haptic(crate::app_id(), if r.is_active() { crate::haptic::ON } else { crate::haptic::OFF });
+            st.borrow_mut().embed_edit_record = r.is_active();
+        });
     let st = state.clone();
-    hdr_row.connect_active_notify(move |r| st.borrow_mut().hdr = r.is_active());
+    hdr_row.connect_active_notify(move |r| {
+            crate::haptic::haptic(crate::app_id(), if r.is_active() { crate::haptic::ON } else { crate::haptic::OFF });
+            st.borrow_mut().hdr = r.is_active();
+        });
     list.append(&wm_row);
     list.append(&wm_entry);
     list.append(&record_row);

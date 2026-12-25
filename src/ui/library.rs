@@ -858,6 +858,7 @@ fn attach_gestures(lib: &Rc<Lib>, cell: &Rc<Cell_>) {
     {
         let (l, c, long) = (Rc::downgrade(lib), Rc::downgrade(cell), long.clone());
         lp.connect_pressed(move |g, _, _| {
+            crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
             let (Some(lib), Some(cell)) = (l.upgrade(), c.upgrade()) else { return };
             long.set(true);
             g.set_state(gtk::EventSequenceState::Claimed);

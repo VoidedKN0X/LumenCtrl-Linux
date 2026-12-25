@@ -258,6 +258,7 @@ pub fn egg_overlay() -> (gtk::Widget, Rc<dyn Fn(&str)>) {
     let o = ov.clone();
     let fire: Rc<dyn Fn(&str)> = Rc::new(move |text: &str| {
         bubble.set_text(text);
+        crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
         start.set(Some(Instant::now()));
         o.set_opacity(1.0);
         o.set_visible(true);
