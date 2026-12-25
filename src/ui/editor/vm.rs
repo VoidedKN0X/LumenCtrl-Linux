@@ -9,7 +9,7 @@
 //! Heavy work runs on worker threads ([bg]); results come back to the main loop and are dropped
 //! when the editor was closed meanwhile.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -847,19 +847,14 @@ impl Editor {
             (vm.params().clone(), vm.versions.clone())
         };
         self.0.preview.set_image(None);
-        let all: Vec<&EditParams> = std::iter::once(&params).chain(versions.iter().map(|v| &v.params)).collect();
-        let keep_ai: HashSet<String> = all.iter().flat_map(|p| p.masks.iter().map(|m| m.id.clone())).collect();
-        let keep_rm: HashSet<String> = all.iter().flat_map(|p| p.removals.iter().map(|r| r.id.clone())).collect();
-        let keep_music: HashSet<String> = all.iter().filter_map(|p| p.video.music_id.clone()).collect();
+        let now: Vec<EditParams> = std::iter::once(params.clone()).chain(versions.into_iter().map(|v| v.params)).collect();
         let cat = self.catalog();
         let photo = self.0.photo.clone();
         let app = self.0.app.clone();
         let _ = cat.save_params(&photo, &params);
         bg(
             move || {
-                cat.prune_ai_masks(&photo, &keep_ai);
-                cat.prune_removals(&photo, &keep_rm);
-                cat.prune_music(&photo, &keep_music);
+                cat.prune_side_files(&photo, &now);
                 cat.refresh_thumb(&photo, &params, &|ph, p| {
                     let atlas = segmenter::build_atlas(&p.masks, &cat.load_ai_masks(ph));
                     let extras = crate::render::export::Extras { ai_atlas: atlas, denoised_file: Some(denoiser::file_for(&ph.original)) };

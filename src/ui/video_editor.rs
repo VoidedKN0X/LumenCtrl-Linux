@@ -19,7 +19,6 @@ pub(crate) mod export;
 mod panels;
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashSet;
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
@@ -514,13 +513,13 @@ impl Ed {
         }
         let photo = me.photo.clone();
         let params = self.params();
-        let keep: HashSet<String> = std::iter::once(&params).chain(me.versions.iter().map(|v| &v.params)).filter_map(|p| p.video.music_id.clone()).collect();
+        let now: Vec<_> = std::iter::once(params.clone()).chain(me.versions.iter().map(|v| v.params.clone())).collect();
         let catalog = me.app.catalog();
         let app = me.app.clone();
         let (tx, rx) = async_channel::bounded::<()>(1);
         std::thread::spawn(move || {
             let _ = catalog.save_params(&photo, &params);
-            catalog.prune_music(&photo, &keep);
+            catalog.prune_side_files(&photo, &now);
             catalog.refresh_thumb(&photo, &params, &|ph, p| render_thumb(ph, p));
             let _ = tx.send_blocking(());
         });

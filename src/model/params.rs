@@ -769,7 +769,7 @@ impl EditParams {
 
     pub fn from_json(s: &str) -> Option<EditParams> {
         let o: Value = serde_json::from_str(s).ok()?;
-        Some(Self::from_value(&o))
+        o.is_object().then(|| Self::from_value(&o))
     }
 
     pub fn from_value(o: &Value) -> EditParams {

@@ -588,6 +588,10 @@ impl Catalog {
     /// Saves the edit; an edit with nothing changed removes the sidecar (the photo is unedited).
     pub fn save_params(&self, photo: &Photo, params: &EditParams) -> std::io::Result<()> {
         if params.is_default() {
+            // One that couldn't be read is only written over where intact.rs allows it, so it only goes then.
+            if !intact::complete(&photo.sidecar) {
+                atomic_write(&photo.sidecar, params.to_json().as_bytes())?;
+            }
             match std::fs::remove_file(&photo.sidecar) {
                 Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
                 _ => Ok(()),
@@ -723,29 +727,31 @@ impl Catalog {
         self.side_files(&photo.id, ".ai-", ".png").into_iter().filter_map(|(id, f)| Some((id, decode_png_gray(&f)?))).collect()
     }
 
-    /// Deletes AI mask images no longer used by the edit or any saved version.
-    pub fn prune_ai_masks(&self, photo: &Photo, keep: &HashSet<String>) {
-        for (id, f) in self.side_files(&photo.id, ".ai-", ".png") {
-            if !keep.contains(&id) {
-                let _ = std::fs::remove_file(f);
+    /// Deletes the AI masks, removal patches and music copies that nothing uses any more: not [now] (the edit and
+    /// versions of the editor that closes), nor what is saved. When the saved edit or versions couldn't be read, now
+    /// or before, nothing goes: they may use anything.
+    pub fn prune_side_files(&self, photo: &Photo, now: &[EditParams]) {
+        // (Reading them finds out whether they can be read.)
+        self.load_params(photo);
+        self.versions(photo);
+        let files = [photo.sidecar.clone(), self.versions_file(&photo.id)];
+        let mut saved = String::new();
+        for f in &files {
+            match intact::bytes(f) {
+                Ok(b) => saved += &String::from_utf8_lossy(&b.unwrap_or_default()),
+                Err(_) => return,
             }
         }
-    }
-
-    /// Deletes object-removal patches no longer used by the edit or any saved version.
-    pub fn prune_removals(&self, photo: &Photo, keep: &HashSet<String>) {
-        for (id, f) in self.side_files(&photo.id, ".rm-", ".png") {
-            if !keep.contains(&id) {
-                let _ = std::fs::remove_file(f);
-            }
+        if !files.iter().all(|f| intact::complete(f)) {
+            return;
         }
-    }
-
-    /// Deletes music copies no longer used by the edit or any saved version.
-    pub fn prune_music(&self, photo: &Photo, keep: &HashSet<String>) {
-        for (id, f) in self.side_files(&photo.id, ".music-", "") {
-            if !keep.contains(&id) {
-                let _ = std::fs::remove_file(f);
+        let uses = |p: &EditParams, id: &str| p.masks.iter().any(|m| m.id == id) || p.removals.iter().any(|r| r.id == id) || p.video.music_id.as_deref() == Some(id);
+        for (infix, suffix) in [(".ai-", ".png"), (".rm-", ".png"), (".music-", "")] {
+            for (id, f) in self.side_files(&photo.id, infix, suffix) {
+                // By its name in the file as it is: also a mask this version doesn't know is in use.
+                if !saved.contains(&id) && !now.iter().any(|p| uses(p, &id)) {
+                    let _ = std::fs::remove_file(f);
+                }
             }
         }
     }
@@ -1645,6 +1651,86 @@ mod tests {
         (root, c)
     }
 
+    /// An edit with one AI mask.
+    fn using(id: &str) -> EditParams {
+        EditParams::from_value(&json!({"masks": [{"id": id, "type": "AI", "x1": 0.1, "y1": 0.1, "x2": 0.9, "y2": 0.9}]}))
+    }
+
+    #[test]
+    fn side_files_stay_when_what_uses_them_cant_be_read() {
+        let (root, c) = setup("prune");
+        let id = "0a1b2c3d-0a1b-0a1b-0a1b-0a1b2c3d4e5f";
+        std::fs::create_dir_all(c.dir()).unwrap();
+        std::fs::write(c.dir().join(format!("{id}.jpg")), jpeg_with_exif()).unwrap();
+        let p = c.photo(id);
+        let names = ["aaaaaaa1", "aaaaaaa2", "aaaaaaa3"];
+        let put = || {
+            for n in names {
+                std::fs::write(c.ai_mask_path(id, n), b"x").unwrap();
+                std::fs::write(c.dir().join(format!("{id}.rm-{n}.png")), b"x").unwrap();
+                std::fs::write(c.music_path(id, n), b"x").unwrap();
+            }
+        };
+        let left = |infix: &str, suffix: &str| c.side_files(id, infix, suffix).len();
+        let all = || (left(".ai-", ".png"), left(".rm-", ".png"), left(".music-", ""));
+        let clean = |f: &Path| {
+            for e in std::fs::read_dir(c.dir()).unwrap().flatten() {
+                if e.file_name().to_string_lossy().contains(".unreadable-") {
+                    std::fs::remove_file(e.path()).unwrap();
+                }
+            }
+            let _ = std::fs::remove_file(f);
+        };
+        let edit = json!({"masks": [{"id": names[0], "type": "A NEW KIND"}]}).to_string();
+        for damaged in [&p.sidecar, &c.versions_file(id)] {
+            for text in ["{\"mas", "", "null", "7"] {
+                put();
+                std::fs::write(&p.sidecar, &edit).unwrap();
+                std::fs::write(damaged, text).unwrap();
+                // As the editor does: opened, nothing changed, closed.
+                let (params, versions) = (c.load_params(&p), c.versions(&p));
+                assert!(versions.is_empty());
+                let _ = c.save_params(&p, &params);
+                c.prune_side_files(&p, &[params]);
+                assert_eq!(all(), (3, 3, 3), "{text:?} in {damaged:?}");
+                // Later, too, as long as the copy is kept.
+                c.prune_side_files(&p, &[]);
+                assert_eq!(all(), (3, 3, 3));
+                clean(damaged);
+            }
+        }
+        // All can be read: what the saved edit, a version or the editor uses stays, also in a form not known here.
+        put();
+        std::fs::write(&p.sidecar, &edit).unwrap();
+        c.save_versions(&p, &[Version { name: "v".into(), created_at: 1, params: EditParams { video: crate::model::params::VideoEdit { music_id: Some(names[1].into()), ..Default::default() }, ..Default::default() } }]).unwrap();
+        c.prune_side_files(&p, &[]);
+        assert_eq!(all(), (2, 2, 2));
+        c.save_params(&p, &EditParams::default()).unwrap();
+        c.save_versions(&p, &[]).unwrap();
+        c.prune_side_files(&p, &[]);
+        assert_eq!(all(), (0, 0, 0));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn an_edit_that_cant_be_opened_isnt_removed() {
+        use std::os::unix::fs::PermissionsExt;
+        unsafe extern "C" {
+            fn setfsuid(uid: u32) -> i32;
+        }
+        // (Refused as for an ordinary user, also when the tests run as root.)
+        unsafe { setfsuid(65534) };
+        let (root, c) = setup("keepoff");
+        let id = "0a1b2c3d-0a1b-0a1b-0a1b-0a1b2c3d4e6f";
+        std::fs::write(c.dir().join(format!("{id}.jpg")), jpeg_with_exif()).unwrap();
+        let p = c.photo(id);
+        c.save_params(&p, &using("aaaaaaa1")).unwrap();
+        std::fs::set_permissions(&p.sidecar, std::fs::Permissions::from_mode(0o000)).unwrap();
+        assert!(c.load_params(&p).is_default());
+        assert!(c.save_params(&p, &EditParams::default()).is_err() && p.sidecar.symlink_metadata().is_ok());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// A JPEG with an EXIF block: Make, Model, DateTimeOriginal, ISO, exposure, orientation 6.
     fn jpeg_with_exif() -> Vec<u8> {
         let base = encode_jpeg(&Rgba::filled(16, 8, [10, 20, 30, 255]), 90).unwrap();
@@ -1813,7 +1899,9 @@ mod tests {
         // Side files go with the photo.
         c.save_ai_mask(&p, "m1", &Gray { w: 1, h: 1, px: vec![9] }).unwrap();
         c.save_ai_mask(&p, "m2", &Gray { w: 1, h: 1, px: vec![9] }).unwrap();
-        c.prune_ai_masks(&p, &HashSet::from(["m1".to_string()]));
+        c.save_params(&p, &using("m1")).unwrap();
+        c.save_versions(&p, &[]).unwrap();
+        c.prune_side_files(&p, &[]);
         assert_eq!(c.load_ai_masks(&p).len(), 1);
         std::fs::write(c.music_path(&p.id, "0123abcd"), b"m").unwrap();
         std::fs::write(c.denoise_path(&p.id), b"d").unwrap();
