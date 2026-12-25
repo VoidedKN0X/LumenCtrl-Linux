@@ -158,6 +158,8 @@ pub fn export(dest: &Path, password: Option<&str>, progress: &dyn Fn(usize, usiz
     // Android's export leaves the album list out (its name pattern doesn't match it), so album
     // names are lost on the way; it is included here, and Android's import reads it.
     let albums = lib.join("albums.json");
+    // The LUTs that can't be listed would be missing in it without a word.
+    crate::intact::bytes(&luts::index_file())?;
     let luts = luts::list();
     let presets = paths::files_dir().join("presets.json");
     let total = files.len() + luts.len() + 2;
