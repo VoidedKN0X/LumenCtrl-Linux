@@ -78,8 +78,8 @@ pub fn switch_row(title: &str, subtitle: Option<&str>, icon_name: Option<&str>, 
         r.add_prefix(&gtk::Image::from_icon_name(n));
     }
     r.connect_active_notify(move |r| {
-        crate::haptic::haptic(crate::app_id(), if r.is_active() { crate::haptic::ON } else { crate::haptic::OFF });
         if r.widget_name() != "quiet" {
+            crate::haptic::haptic(crate::app_id(), if r.is_active() { crate::haptic::ON } else { crate::haptic::OFF });
             on(r.is_active());
         }
     });
