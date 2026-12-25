@@ -270,6 +270,7 @@ impl App {
                 for f in fs {
                     f();
                 }
+                crate::ui::window::tell_unreadable(me.0.win.widget());
             },
         );
     }

@@ -65,6 +65,7 @@ pub async fn run() -> bool {
         return false;
     }
     test_kill("unlocked");
+    crate::intact::forget(&paths::files_dir());
     cancel();
     true
 }
@@ -84,7 +85,7 @@ fn empty(d: &std::path::Path) -> bool {
     let Ok(list) = std::fs::read_dir(d) else { return false };
     let mut all = true;
     for e in list.flatten() {
-        if matches!(e.file_name().to_str(), Some("reset-started" | "lock.json")) {
+        if matches!(e.file_name().to_str(), Some("reset-started" | "lock.json" | "lock.json.copy" | "lock.json.tries" | "lock.json.writer")) {
             continue;
         }
         let p = e.path();

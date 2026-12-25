@@ -9,6 +9,7 @@ pub mod library;
 pub mod cover;
 pub mod in_front;
 pub mod lock;
+pub mod unreadable;
 pub mod preview;
 pub mod settings;
 pub mod slideshow;

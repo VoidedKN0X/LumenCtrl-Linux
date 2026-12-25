@@ -193,15 +193,92 @@ fn refused(r: PinResult) -> &'static str {
     }
 }
 
+thread_local! {
+    /// The page that waits for the keyring shows; the number tells one from the next.
+    static WAITING: Cell<u32> = const { Cell::new(0) };
+    static LAST: Cell<u32> = const { Cell::new(0) };
+}
+
+/// It can't be read whether there is a lock, and only the keyring knows: nothing of the app until it says so.
+fn waiting(win: &Window) {
+    let page = adw::StatusPage::builder()
+        .icon_name("system-lock-screen-symbolic")
+        .title(t("Waiting for the keyring"))
+        .description(t("It isn't clear whether the app lock is on, because its file couldn't be read. This phone's keyring knows, and LumenCtrl goes on by itself as soon as it answers."))
+        .build();
+    let again = gtk::Button::builder().label(t("Try again")).css_classes(["pill", "suggested-action"]).halign(gtk::Align::Center).build();
+    page.set_child(Some(&again));
+    let nr = LAST.with(|l| l.replace(l.get() + 1)) + 1;
+    WAITING.with(|w| w.set(nr));
+    again.connect_clicked(move |b| {
+        b.set_sensitive(false);
+        let b = b.clone();
+        rt::spawn_local(async move {
+            crate::data::guard::ask_again();
+            ask_keyring(nr).await;
+            b.set_sensitive(true);
+        });
+    });
+    crate::ui::cover::show(win.widget(), &page);
+    rt::spawn_local(async move {
+        let mut wait = 3;
+        while WAITING.with(|w| w.get()) == nr {
+            glib::timeout_future_seconds(wait).await;
+            wait = (wait * 2).min(15);
+            ask_keyring(nr).await;
+        }
+    });
+}
+
+/// Asks the keyring about the lock, while page [nr] still waits.
+async fn ask_keyring(nr: u32) {
+    if WAITING.with(|w| w.get()) == nr {
+        settled(gtk::gio::spawn_blocking(lock::reconcile).await.unwrap_or(false));
+    }
+}
+
+/// The keyring was asked about the lock; [turned_on]: it is on because of what the keyring said.
+pub fn settled(turned_on: bool) {
+    let Some(win) = Window::current() else {
+        if turned_on {
+            lock::lock();
+        }
+        return;
+    };
+    let win = &win;
+    if !lock::asking() && WAITING.with(|w| w.replace(0)) != 0 {
+        if lock::enabled() {
+            lock_screen(win);
+        } else {
+            unlock(win);
+        }
+    } else if turned_on {
+        win.show_lock();
+    }
+    // (The lock's file may have turned out to be damaged only now.)
+    if lock::lost() {
+        crate::ui::window::tell_unreadable(win.widget());
+    }
+}
+
+fn unlock(win: &Window) {
+    lock::unlocked();
+    crate::ui::cover::hide(win.widget());
+    win.unlocked();
+    crate::ui::window::tell_unreadable(win.widget());
+    if lock::take_unsaved() {
+        win.toast(t("Unlocked, but this couldn't be saved. Is this phone's storage full?"));
+    }
+}
+
 /// The lock screen over the whole window, until the PIN or a fingerprint unlocks it.
 pub fn lock_screen(win: &Window) {
+    if lock::asking() {
+        return waiting(win);
+    }
     let done = {
         let w = win.clone();
-        Rc::new(move || {
-            lock::unlocked();
-            crate::ui::cover::hide(w.widget());
-            w.unlocked();
-        })
+        Rc::new(move || unlock(&w))
     };
     let pad_cell: Rc<RefCell<Option<Rc<Pad>>>> = Rc::new(RefCell::new(None));
     let submit: Rc<dyn Fn(String)> = {

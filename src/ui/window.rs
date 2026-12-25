@@ -9,6 +9,8 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 
+use crate::i18n::t;
+
 #[derive(Clone)]
 pub struct Window(Rc<Inner>);
 
@@ -100,7 +102,7 @@ impl Window {
         let toast = adw::Toast::new("");
         // Fewer characters a line when the text is large, or the message is measured wider than the
         // screen, too low for its lines, and the first and last line are cut off.
-        let chars = (34.0 * 98304.0 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304) as f64) as i32;
+        let chars = (30.0 * 98304.0 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304) as f64) as i32;
         let label = gtk::Label::builder().label(t).wrap(t.chars().count() > chars as usize).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(chars).justify(gtk::Justification::Center).build();
         toast.set_custom_title(Some(&label));
         toast.set_timeout(3);
@@ -127,6 +129,7 @@ impl Window {
         if crate::data::lock::enabled() && crate::data::lock::is_locked() {
             self.show_lock();
         }
+        tell_unreadable(&self.0.win);
     }
 
     pub fn show_main(&self) {
@@ -197,4 +200,21 @@ fn push_when_free(nav: &adw::NavigationView, p: adw::NavigationPage, tries: u32)
             }
         }
     }
+}
+
+/// Says once what of the app's own files couldn't be read.
+/// Not behind the app lock: the note stays until it is unlocked (lock.rs asks again then).
+pub fn tell_unreadable(win: &adw::ApplicationWindow) {
+    if crate::ui::cover::shown(win) {
+        return;
+    }
+    let catalog = crate::data::catalog::Catalog::new();
+    crate::ui::unreadable::tell(win, &[
+        (crate::data::paths::config_dir().join("settings.json"), t("Settings: they are back to what they were at the start. Check them.")),
+        (catalog.unread_file(), t("Photos: they are all still there, but for one or more of them the edits, versions, stars or name couldn't be read.")),
+        (catalog.albums_file(), t("Albums: some may be missing. The photos in them are still there.")),
+        (crate::data::user_presets::UserPresets::default().file, t("Presets: some of your own may be missing.")),
+        (crate::data::luts::index_file(), t("LUTs: some may be missing from the list. Import them again.")),
+        (crate::data::lock::lost_file(), t("App lock: what it saved was damaged, so the lock is off now. Set a PIN again.")),
+    ]);
 }

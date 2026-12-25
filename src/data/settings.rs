@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
 
+use crate::intact;
 use crate::data::import_rules;
 use crate::data::paths;
 use crate::i18n::t;
@@ -250,11 +251,14 @@ impl Settings {
 
     /// Settings kept in any file (tests).
     pub fn load_from(path: &Path) -> Settings {
-        let o: Value = std::fs::read_to_string(path).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or(Value::Null);
+        let bytes = intact::bytes(path);
+        let o: Value = bytes.as_ref().ok().and_then(|b| b.as_ref()).and_then(|b| serde_json::from_slice(b).ok()).filter(Value::is_object).unwrap_or(Value::Null);
+        // There, but it can't be read: the app then locks again as soon as you leave it.
+        let suspect = o.is_null() && !matches!(bytes, Ok(None));
         let theme = string(&o, "theme");
-        Settings {
+        let s = Settings {
             path: path.to_path_buf(),
-            lock_timeout: LockTimeout::from_name(string(&o, "lockTimeout")).unwrap_or(LockTimeout::Minute1),
+            lock_timeout: if suspect { LockTimeout::Immediately } else { LockTimeout::from_name(string(&o, "lockTimeout")).unwrap_or(LockTimeout::Minute1) },
             hide_in_screenshots: boolean(&o, "hideShots", false),
             hide_in_recents: boolean(&o, "hideRecents", false),
             accent: int(&o, "accent", 0).clamp(0, ACCENTS.len() as i64 - 1) as usize,
@@ -269,7 +273,11 @@ impl Settings {
                 hdr: boolean(&o, "exHdr", true),
             },
             video_keep_fps: boolean(&o, "vidKeepFps", false),
+        };
+        if suspect && intact::damaged(path) == intact::State::Damaged {
+            s.save();
         }
+        s
     }
 
     fn save(&self) {
@@ -289,10 +297,7 @@ impl Settings {
             "exHdr": e.hdr,
             "vidKeepFps": self.video_keep_fps,
         });
-        if let Some(d) = self.path.parent() {
-            let _ = std::fs::create_dir_all(d);
-        }
-        let _ = paths::write_atomic(&self.path, serde_json::to_string_pretty(&o).unwrap_or_default().as_bytes());
+        let _ = intact::write(&self.path, serde_json::to_string_pretty(&o).unwrap_or_default().as_bytes());
     }
 
     pub fn update_lock_timeout(&mut self, v: LockTimeout) {
@@ -325,6 +330,9 @@ impl Settings {
     /// Back to the defaults ("Forgot PIN?").
     pub fn reset_all(&mut self) {
         let _ = std::fs::remove_file(&self.path);
+        if let Some(d) = self.path.parent() {
+            intact::forget(d);
+        }
         *self = Self::load_from(&self.path.clone());
     }
 

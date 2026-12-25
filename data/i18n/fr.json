@@ -632,5 +632,17 @@
 "Wrong password": "Mot de passe incorrect",
 "This phone's keyring didn't answer, so the PIN couldn't be checked. Try again.": "Le trousseau de clés de ce téléphone n'a pas répondu, le code PIN n'a donc pas pu être vérifié. Réessayez.",
 "This phone's keyring didn't answer, so the lock is still on. Try again.": "Le trousseau de clés de ce téléphone n'a pas répondu, le verrouillage est donc toujours actif. Réessayez.",
-"What this phone kept to check your PIN with is gone, so no PIN can be checked. Your PIN isn't wrong. \"Forgot PIN?\" starts over.": "Ce que ce téléphone gardait pour vérifier votre code a disparu : aucun code ne peut plus être vérifié. Votre code n'est pas faux. « Code PIN oublié ? » permet de recommencer."
+"What this phone kept to check your PIN with is gone, so no PIN can be checked. Your PIN isn't wrong. \"Forgot PIN?\" starts over.": "Ce que ce téléphone gardait pour vérifier votre code a disparu : aucun code ne peut plus être vérifié. Votre code n'est pas faux. « Code PIN oublié ? » permet de recommencer.",
+"Waiting for the keyring": "En attente du trousseau",
+"It isn't clear whether the app lock is on, because its file couldn't be read. This phone's keyring knows, and LumenCtrl goes on by itself as soon as it answers.": "Impossible de savoir si le verrouillage de l'appli est activé, car son fichier n'a pas pu être lu. Le trousseau de ce téléphone le sait, et LumenCtrl continue tout seul dès qu'il répond.",
+"Unlocked, but this couldn't be saved. Is this phone's storage full?": "Déverrouillé, mais cela n'a pas pu être enregistré. Le stockage de ce téléphone est-il plein ?",
+"App lock: what it saved was damaged, so the lock is off now. Set a PIN again.": "Verrouillage de l'appli : ses données étaient abîmées, le verrouillage est donc désactivé. Choisissez de nouveau un code PIN.",
+"Something saved couldn't be read": "Quelque chose d'enregistré n'a pas pu être lu",
+"What couldn't be read was not deleted.": "Ce qui n'a pas pu être lu n'a pas été supprimé.",
+"Try again": "Réessayer",
+"Settings: they are back to what they were at the start. Check them.": "Réglages : ils sont revenus à leur état initial. Vérifiez-les.",
+"Photos: they are all still there, but for one or more of them the edits, versions, stars or name couldn't be read.": "Photos : elles sont toutes là, mais pour une ou plusieurs, les retouches, versions, étoiles ou le nom n'ont pas pu être lus.",
+"Albums: some may be missing. The photos in them are still there.": "Albums : certains peuvent manquer. Les photos qu'ils contenaient sont toujours là.",
+"Presets: some of your own may be missing.": "Préréglages : certains des vôtres peuvent manquer.",
+"LUTs: some may be missing from the list. Import them again.": "LUT : certaines peuvent manquer dans la liste. Importez-les à nouveau."
 }

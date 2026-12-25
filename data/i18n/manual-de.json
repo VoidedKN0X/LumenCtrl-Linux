@@ -46,5 +46,17 @@
  "This library file is protected. Type the password it was exported with.": "Diese Mediathekdatei ist geschützt. Gib das Passwort ein, mit dem sie exportiert wurde.",
  "Use at least 8 characters": "Verwende mindestens 8 Zeichen",
  "Without a password": "Ohne Passwort",
- "Wrong password": "Falsches Passwort"
+ "Wrong password": "Falsches Passwort",
+"Waiting for the keyring": "Warten auf den Schlüsselbund",
+"It isn't clear whether the app lock is on, because its file couldn't be read. This phone's keyring knows, and LumenCtrl goes on by itself as soon as it answers.": "Es ist unklar, ob die App-Sperre an ist, weil ihre Datei nicht gelesen werden konnte. Der Schlüsselbund dieses Telefons weiß es, und LumenCtrl macht von selbst weiter, sobald er antwortet.",
+"Unlocked, but this couldn't be saved. Is this phone's storage full?": "Entsperrt, aber das konnte nicht gespeichert werden. Ist der Speicher dieses Telefons voll?",
+"App lock: what it saved was damaged, so the lock is off now. Set a PIN again.": "App-Sperre: Was sie gespeichert hatte, war beschädigt, deshalb ist die Sperre jetzt aus. Lege wieder eine PIN fest.",
+"Something saved couldn't be read": "Etwas Gespeichertes konnte nicht gelesen werden",
+"What couldn't be read was not deleted.": "Was nicht gelesen werden konnte, wurde nicht gelöscht.",
+"Try again": "Erneut versuchen",
+"Settings: they are back to what they were at the start. Check them.": "Einstellungen: Sie sind wieder wie am Anfang. Prüfe sie.",
+"Photos: they are all still there, but for one or more of them the edits, versions, stars or name couldn't be read.": "Fotos: Alle sind noch da, aber bei einem oder mehreren konnten Bearbeitungen, Versionen, Sterne oder Name nicht gelesen werden.",
+"Albums: some may be missing. The photos in them are still there.": "Alben: Einige können fehlen. Die Fotos darin sind noch da.",
+"Presets: some of your own may be missing.": "Presets: Einige deiner eigenen können fehlen.",
+"LUTs: some may be missing from the list. Import them again.": "LUTs: In der Liste können einige fehlen. Importiere sie erneut."
 }

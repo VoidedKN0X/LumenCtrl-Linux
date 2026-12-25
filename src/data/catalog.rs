@@ -24,6 +24,7 @@ use std::sync::Mutex;
 
 use serde_json::{Value, json};
 
+use crate::intact;
 use crate::data::paths;
 use crate::i18n::t;
 use crate::img::{Gray, Rgba};
@@ -217,13 +218,39 @@ fn mtime_ms(p: &Path) -> i64 {
         .unwrap_or(0)
 }
 
-/// Writes through `<file>.tmp` and a rename, like Catalog.atomicWrite.
+/// The text of a file, None when there is none or it can't be read ([intact] then keeps it as it is).
+fn text_of(file: &Path) -> Option<String> {
+    intact::bytes(file).ok()?.map(|b| String::from_utf8_lossy(&b).into_owned())
+}
+
+/// What `read` makes of a file. When it makes nothing of it, a copy of the file is kept (intact.rs), as the
+/// next change writes over it.
+fn read_or_keep<T>(file: &Path, read: impl FnOnce(&str) -> Option<T>) -> Option<T> {
+    let text = text_of(file)?;
+    let v = read(&text);
+    if v.is_none() {
+        intact::damaged(file);
+    }
+    v
+}
+
+/// The entries of a list that make sense; when one doesn't, a copy of the whole file is kept.
+fn entries<T>(file: &Path, entry: impl Fn(&Value) -> Option<T>) -> Vec<T> {
+    let Some(text) = text_of(file) else { return vec![] };
+    let Ok(Value::Array(a)) = serde_json::from_str::<Value>(&text) else {
+        intact::damaged(file);
+        return vec![];
+    };
+    let out: Vec<T> = a.iter().filter_map(entry).collect();
+    if out.len() < a.len() {
+        intact::damaged(file);
+    }
+    out
+}
+
+/// Replaces a file in one step (intact.rs), like Catalog.atomicWrite.
 fn atomic_write(file: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    let tmp = PathBuf::from(format!("{}.tmp", file.display()));
-    crate::data::paths::write_private(&tmp, bytes)?;
-    std::fs::rename(&tmp, file).inspect_err(|_| {
-        let _ = std::fs::remove_file(&tmp);
-    })
+    intact::write(file, bytes)
 }
 
 /// True for the photo ids LumenCtrl gives (a lowercase UUID).
@@ -276,7 +303,7 @@ impl Catalog {
     fn versions_file(&self, id: &str) -> PathBuf {
         self.dir.join(format!("{id}.versions.json"))
     }
-    fn albums_file(&self) -> PathBuf {
+    pub fn albums_file(&self) -> PathBuf {
         self.dir.join("albums.json")
     }
 
@@ -318,10 +345,7 @@ impl Catalog {
             match c.get(id) {
                 Some(m) => Some(m.clone()),
                 None => {
-                    let m = std::fs::read_to_string(self.meta_file(id))
-                        .ok()
-                        .and_then(|s| serde_json::from_str::<Value>(&s).ok())
-                        .and_then(|v| PhotoMeta::from_json(&v));
+                    let m = read_or_keep(&self.meta_file(id), |s| serde_json::from_str::<Value>(s).ok().and_then(|v| PhotoMeta::from_json(&v)));
                     if let Some(m) = &m {
                         c.insert(id.to_string(), m.clone());
                     }
@@ -495,6 +519,13 @@ impl Catalog {
         }
         Some(id)
     }
+    /// What belongs to a photo and couldn't be read (a copy of it is kept), for the message that says so.
+    pub fn unread_file(&self) -> PathBuf {
+        let kept = std::fs::read_dir(&self.dir).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned());
+        let name = kept.filter(|n| !n.starts_with("albums.json")).find_map(|n| n.find(".unreadable-").map(|i| n[..i].to_string()));
+        self.dir.join(name.unwrap_or_else(|| "photo.json".into()))
+    }
+
     /// Every file of one photo in the library folder.
     pub fn files_of(&self, id: &str) -> Vec<PathBuf> {
         let mut out = vec![];
@@ -551,7 +582,7 @@ impl Catalog {
     // ---- Edits and versions ----
 
     pub fn load_params(&self, photo: &Photo) -> EditParams {
-        std::fs::read_to_string(&photo.sidecar).ok().and_then(|s| EditParams::from_json(&s)).unwrap_or_default()
+        read_or_keep(&photo.sidecar, EditParams::from_json).unwrap_or_default()
     }
 
     /// Saves the edit; an edit with nothing changed removes the sidecar (the photo is unedited).
@@ -567,19 +598,10 @@ impl Catalog {
     }
 
     pub fn versions(&self, photo: &Photo) -> Vec<Version> {
-        let Ok(text) = std::fs::read_to_string(self.versions_file(&photo.id)) else { return vec![] };
-        let Ok(Value::Array(a)) = serde_json::from_str::<Value>(&text) else { return vec![] };
-        // Like the Kotlin runCatching: one broken entry makes the whole list unreadable.
-        let mut out = vec![];
-        for o in &a {
-            let (Some(name), Some(created), Some(params)) =
-                (o.get("name").and_then(|v| v.as_str()), o.get("createdAt").and_then(|v| v.as_i64()), o.get("params").filter(|p| p.is_object()))
-            else {
-                return vec![];
-            };
-            out.push(Version { name: name.to_string(), created_at: created, params: EditParams::from_value(params) });
-        }
-        out
+        entries(&self.versions_file(&photo.id), |o| {
+            let params = o.get("params").filter(|p| p.is_object())?;
+            Some(Version { name: o.get("name")?.as_str()?.to_string(), created_at: o.get("createdAt")?.as_i64()?, params: EditParams::from_value(params) })
+        })
     }
 
     pub fn save_versions(&self, photo: &Photo, list: &[Version]) -> std::io::Result<()> {
@@ -600,14 +622,7 @@ impl Catalog {
     }
 
     fn albums_unlocked(&self) -> Vec<Album> {
-        let Ok(text) = std::fs::read_to_string(self.albums_file()) else { return vec![] };
-        let Ok(Value::Array(a)) = serde_json::from_str::<Value>(&text) else { return vec![] };
-        let mut out = vec![];
-        for o in &a {
-            let (Some(id), Some(name)) = (o.get("id").and_then(|v| v.as_str()), o.get("name").and_then(|v| v.as_str())) else { return vec![] };
-            out.push(Album { id: id.into(), name: name.into() });
-        }
-        out
+        entries(&self.albums_file(), |o| Some(Album { id: o.get("id")?.as_str()?.into(), name: o.get("name")?.as_str()?.into() }))
     }
 
     fn write_albums(&self, list: &[Album]) {
@@ -654,11 +669,12 @@ impl Catalog {
         for f in self.files_of(&photo.id) {
             let _ = std::fs::remove_file(f);
         }
-        // Music copies still being written.
+        // Music copies still being written, and copies of what couldn't be read.
         if let Ok(rd) = std::fs::read_dir(&self.dir) {
             let pre = format!("{}.music-", photo.id);
             for e in rd.flatten() {
-                if e.file_name().to_string_lossy().starts_with(&pre) {
+                let n = e.file_name().to_string_lossy().into_owned();
+                if n.starts_with(&pre) || (n.starts_with(&photo.id) && n.contains(".unreadable-")) {
                     let _ = std::fs::remove_file(e.path());
                 }
             }

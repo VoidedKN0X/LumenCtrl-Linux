@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 
+use crate::intact;
 use crate::data::paths;
 use crate::model::cube_lut::{self, CubeLut};
 
@@ -28,14 +29,18 @@ pub fn is_valid_id(id: &str) -> bool {
     crate::model::params::is_hex_id(id, 8..=40, true)
 }
 
-fn index_file() -> PathBuf {
+pub fn index_file() -> PathBuf {
     paths::luts_dir().join("luts.json")
 }
 
 fn list_unlocked() -> Vec<LutInfo> {
-    let Ok(text) = std::fs::read_to_string(index_file()) else { return vec![] };
-    let Ok(Value::Array(a)) = serde_json::from_str::<Value>(&text) else { return vec![] };
-    a.iter()
+    let Ok(Some(bytes)) = intact::bytes(&index_file()) else { return vec![] };
+    let Ok(Value::Array(a)) = serde_json::from_slice::<Value>(&bytes) else {
+        intact::damaged(&index_file());
+        return vec![];
+    };
+    let out: Vec<LutInfo> = a
+        .iter()
         .filter_map(|o| {
             let id = o.get("id")?.as_str()?;
             if !is_valid_id(id) {
@@ -44,7 +49,12 @@ fn list_unlocked() -> Vec<LutInfo> {
             let name = o.get("name").and_then(|v| v.as_str()).filter(|s| !s.trim().is_empty()).unwrap_or("LUT");
             Some(LutInfo { id: id.into(), name: name.chars().take(60).collect(), size: o.get("size").and_then(|v| v.as_u64()).unwrap_or(0) as usize })
         })
-        .collect()
+        .collect();
+    if out.len() < a.len() {
+        // (A copy of the whole list is kept, intact.rs.)
+        intact::damaged(&index_file());
+    }
+    out
 }
 
 pub fn list() -> Vec<LutInfo> {
@@ -54,7 +64,7 @@ pub fn list() -> Vec<LutInfo> {
 
 fn write_index(list: &[LutInfo]) {
     let a: Vec<Value> = list.iter().map(|l| json!({"id": l.id, "name": l.name, "size": l.size})).collect();
-    let _ = paths::write_atomic(&index_file(), serde_json::to_string(&a).unwrap_or_default().as_bytes());
+    let _ = intact::write(&index_file(), serde_json::to_string(&a).unwrap_or_default().as_bytes());
 }
 
 /// Stores a parsed LUT under `name` and returns it. Call off the main thread.

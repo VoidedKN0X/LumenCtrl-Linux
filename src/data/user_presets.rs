@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
 
+use crate::intact;
 use crate::data::paths;
 use crate::model::params::{Curves, Param};
 use crate::model::presets::UserPreset;
@@ -31,15 +32,19 @@ impl UserPresets {
         UserPresets { file: files_dir.join("presets.json") }
     }
 
-    /// The presets; an unreadable file gives none.
+    /// The presets. When one of them (or the file) can't be read, a copy of the whole file is kept (intact.rs).
     pub fn load(&self) -> Vec<UserPreset> {
-        std::fs::read_to_string(&self.file).ok().and_then(|s| parse(&s).ok()).unwrap_or_default()
+        let Some(text) = intact::bytes(&self.file).ok().flatten().map(|b| String::from_utf8_lossy(&b).into_owned()) else { return vec![] };
+        let list = parse(&text).ok();
+        let whole = serde_json::from_str::<Value>(&text).ok().and_then(|o| o.get("presets")?.as_array().map(Vec::len));
+        if whole.is_none() || whole != list.as_ref().map(Vec::len) {
+            intact::damaged(&self.file);
+        }
+        list.unwrap_or_default()
     }
 
     pub fn save(&self, list: &[UserPreset]) -> std::io::Result<()> {
-        let tmp = PathBuf::from(format!("{}.tmp", self.file.display()));
-        std::fs::write(&tmp, to_json(list))?;
-        std::fs::rename(&tmp, &self.file)
+        intact::write(&self.file, to_json(list).as_bytes())
     }
 }
 
