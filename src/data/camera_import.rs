@@ -298,8 +298,16 @@ fn decode_small_jpeg(b: &[u8]) -> Option<Rgba> {
     Some(if sample > 1 { pic.resized((w as u32 / sample).max(1), (h as u32 / sample).max(1)) } else { pic })
 }
 
-/// Copies one file off the camera into `dest`. False on failure or cancel (nothing left behind).
-pub fn download(uri: &str, dest: &Path, cancel: &AtomicBool) -> bool {
+/// Whether the camera still has [p] itself there: after another card or camera the same place can
+/// hold another picture.
+fn still_there(p: &CamPhoto) -> bool {
+    let Ok(i) = gio::File::for_uri(&p.uri).query_info(ATTRS, gio::FileQueryInfoFlags::NONE, gio::Cancellable::NONE) else { return false };
+    i.size() == p.bytes && i.modification_date_time().map(|d| d.to_unix() * 1000).unwrap_or(0) == p.taken_at
+}
+
+/// Copies one file of `bytes` (0: unknown) off the camera into `dest`. False on failure, on cancel or
+/// when less or more came than the camera said (nothing left behind).
+pub fn download(uri: &str, dest: &Path, bytes: i64, cancel: &AtomicBool) -> bool {
     if let Some(d) = dest.parent() {
         let _ = std::fs::create_dir_all(d);
     }
@@ -307,6 +315,7 @@ pub fn download(uri: &str, dest: &Path, cancel: &AtomicBool) -> bool {
         let mut input = gio::File::for_uri(uri).read(gio::Cancellable::NONE).ok()?.upcast::<gio::InputStream>().into_read();
         let mut out = std::fs::File::create(dest).ok()?;
         let mut buf = vec![0u8; 1 << 18];
+        let mut got = 0i64;
         loop {
             if cancel.load(Ordering::Relaxed) {
                 return None;
@@ -316,6 +325,11 @@ pub fn download(uri: &str, dest: &Path, cancel: &AtomicBool) -> bool {
                 break;
             }
             out.write_all(&buf[..n]).ok()?;
+            got += n as i64;
+        }
+        // 0xFFFFFFFF is how PTP says "over 4 GB".
+        if bytes > 0 && bytes != 0xFFFF_FFFF && got != bytes {
+            return None;
         }
         out.sync_all().ok()
     })()
@@ -352,7 +366,7 @@ pub fn import_selected(catalog: &Catalog, chosen: &[CamPhoto], progress: &dyn Fn
         let ext: String = ext_of(&p.name).chars().filter(|c| c.is_ascii_lowercase() || c.is_ascii_digit()).take(8).collect();
         let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
         let tmp = tmp_dir.join(if ext.is_empty() { format!("{nanos}") } else { format!("{nanos}.{ext}") });
-        let id = if download(&p.uri, &tmp, cancel) { catalog.import_file(&tmp, &p.name, Some(p.taken_at)) } else { None };
+        let id = if still_there(p) && download(&p.uri, &tmp, p.bytes, cancel) { catalog.import_file(&tmp, &p.name, Some(p.taken_at)) } else { None };
         match id {
             Some(id) => {
                 r.ids.push(id);
@@ -412,6 +426,27 @@ mod tests {
         let again = list_photos(&uri, &|n, b| keys.contains(&(n.to_string(), b)), &no);
         assert!(again.iter().find(|p| p.name == "IMG_0001.JPG").unwrap().already_imported);
         assert!(dcim.join("IMG_0001.JPG").exists(), "the card is never changed");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn another_card_or_a_short_download_is_not_imported() {
+        let root = std::env::temp_dir().join(format!("lumen-cam-swap-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let dcim = root.join("card/DCIM");
+        std::fs::create_dir_all(&dcim).unwrap();
+        let pic = |w| crate::data::catalog::encode_jpeg(&Rgba::filled(w, 80, [90, 90, 90, 255]), 80).unwrap();
+        std::fs::write(dcim.join("IMG_0001.JPG"), pic(120)).unwrap();
+        let cat = Catalog::at(root.join("library"), root.join("thumbs"));
+        let no = AtomicBool::new(false);
+        let list = list_photos(&gio::File::for_path(root.join("card")).uri(), &|_, _| false, &no);
+        // Another card now: the same place holds another picture.
+        std::fs::write(dcim.join("IMG_0001.JPG"), pic(900)).unwrap();
+        let r = import_selected(&cat, &list, &|_, _| {}, &no);
+        assert_eq!((r.ids.len(), r.imported.len(), r.skipped), (0, 0, 1));
+        // The camera says it's longer than what came.
+        let dest = root.join("x.jpg");
+        assert!(!download(&list[0].uri, &dest, 10_000_000, &no) && !dest.exists());
         let _ = std::fs::remove_dir_all(&root);
     }
 }

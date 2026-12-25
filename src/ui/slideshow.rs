@@ -257,6 +257,9 @@ pub fn open(app: &App, ids: Vec<String>) {
             }
         });
     }
+    // Test builds say when the page is really gone, not only closed.
+    #[cfg(feature = "testhooks")]
+    stack.add_weak_ref_notify_local(|| eprintln!("TEST slideshow: freed"));
     app.window().push(&page);
     overlay.grab_focus();
     show.show_current();
