@@ -4,6 +4,10 @@ What changed in each release of LumenCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.LumenCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.14 (2026-12-25)
+
+Opening and closing a photo whose saved edit or versions were damaged deleted the masks and removal patches they used (seen in 1.0.13 with made-up photos). They now stay, with a copy of the damaged file, and only what no edit or version uses is cleared away. Music copies of videos follow the same rule, but that was only tested automatically. Importing from a camera: before each photo LumenCtrl checks that it is still the one that was listed, and a download that isn't complete doesn't count; this wasn't tried with a real camera. The slideshow waits while LumenCtrl isn't in front of you. A wait after wrong PINs that has run out no longer begins again at the next start, and a keyring that doesn't answer isn't counted as a wrong PIN. The keys on the PIN page stay in place while the text above them changes. Security: while the app is locked, open menus and windows are hidden too. Not tried: the fingerprint.
+
 ## v1.0.13 (2026-12-24)
 
 protect your library export with a password. The file is encrypted and opens only in LumenCtrl, on Linux and on Android. An ordinary ZIP is still possible.
