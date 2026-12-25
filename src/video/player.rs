@@ -243,6 +243,18 @@ fn let_go(e: gst::Element) {
     });
 }
 
+/// Brings [e] to its first frame; false when none came in time. (Opening the sound output may hold set_state itself,
+/// so that too is asked on a thread that nobody waits for longer.)
+fn first_frame(e: &gst::Element) -> bool {
+    let (tx, rx) = channel();
+    let e = e.clone();
+    std::thread::spawn(move || {
+        let _ = tx.send(e.set_state(gst::State::Paused).and_then(|_| e.state(PATIENCE).0));
+    });
+    // (An error isn't the sound service: it's told as one.)
+    rx.recv_timeout(PATIENCE.into()).is_ok_and(|r| r != Ok(gst::StateChangeSuccess::Async))
+}
+
 fn make_first_playbin() -> Result<gst::Element, String> {
     super::make_first(&["playbin", "playbin3"])
 }
@@ -257,6 +269,18 @@ fn audio_sink_element(name: &str) -> Result<gst::Element, String> {
         });
         return Ok(s);
     }
+    #[cfg(test)]
+    if name == "never opens" {
+        let s = make("fakesink")?;
+        // (Called inside set_state.)
+        unsafe {
+            s.static_pad("sink").unwrap().set_activate_function(|_, _| {
+                std::thread::sleep(Duration::from_secs(20));
+                Ok(())
+            });
+        }
+        return Ok(s);
+    }
     let s = make(name)?;
     if s.has_property("sync") {
         s.set_property("sync", true);
@@ -267,13 +291,12 @@ fn audio_sink_element(name: &str) -> Result<gst::Element, String> {
 impl Inner {
     /// The first frame. When the sound output hangs, the video goes on without it.
     fn open(&mut self, size: (u32, u32), deliver: &Deliver) {
-        let res = self.video.set_state(gst::State::Paused).and_then(|_| self.video.state(PATIENCE).0);
-        if res == Ok(gst::StateChangeSuccess::Async)
+        if !first_frame(&self.video)
             && !self.shared.closed.load(SeqCst)
             && let Ok(v) = pipeline(&self.path, &self.info, size, deliver, Some("fakesink")) {
                 let_go(std::mem::replace(&mut self.video, v));
                 self.audio_sink = Some("fakesink");
-                let _ = self.video.set_state(gst::State::Paused).and_then(|_| self.video.state(PATIENCE).0);
+                first_frame(&self.video);
                 let _ = self.say.try_send(Say::NoSound);
             }
     }
@@ -526,24 +549,26 @@ mod tests {
         assert!((p.position_ms() - 1500).abs() < 100, "{}", p.position_ms());
         drop(p);
         // A sound output that hangs: the video goes on without sound, and closing doesn't wait.
-        let said = Rc::new(std::cell::Cell::new(false));
-        let (s2, fr) = (said.clone(), frames.clone());
-        frames.borrow_mut().clear();
-        let p = Player::with_audio_sink(&f, 160, move |img| fr.borrow_mut().push((img.w, img.h)), move |m| if matches!(m, Say::NoSound) { s2.set(true) }, Some("hangs")).expect("player");
-        p.set_edit(&edit);
-        let t0 = std::time::Instant::now();
-        p.play();
-        p.pause();
-        p.play();
-        assert!(t0.elapsed() < Duration::from_millis(100));
-        while !(said.get() && p.position_ms() > 1300) && t0.elapsed() < Duration::from_secs(15) {
-            ctx.iteration(false);
-            std::thread::sleep(Duration::from_millis(5));
+        for sink in ["hangs", "never opens"] {
+            let said = Rc::new(std::cell::Cell::new(false));
+            let (s2, fr) = (said.clone(), frames.clone());
+            frames.borrow_mut().clear();
+            let p = Player::with_audio_sink(&f, 160, move |img| fr.borrow_mut().push((img.w, img.h)), move |m| if matches!(m, Say::NoSound) { s2.set(true) }, Some(sink)).expect("player");
+            p.set_edit(&edit);
+            let t0 = std::time::Instant::now();
+            p.play();
+            p.pause();
+            p.play();
+            assert!(t0.elapsed() < Duration::from_millis(100));
+            while !(said.get() && p.position_ms() > 1300) && t0.elapsed() < Duration::from_secs(15) {
+                ctx.iteration(false);
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            assert!(said.get() && !frames.borrow().is_empty() && p.position_ms() > 1300, "{sink}: {} {}", said.get(), p.position_ms());
+            let t0 = std::time::Instant::now();
+            drop(p);
+            assert!(t0.elapsed() < Duration::from_millis(100));
         }
-        assert!(said.get() && !frames.borrow().is_empty() && p.position_ms() > 1300, "{} {}", said.get(), p.position_ms());
-        let t0 = std::time::Instant::now();
-        drop(p);
-        assert!(t0.elapsed() < Duration::from_millis(100));
         let _ = std::fs::remove_dir_all(d);
     }
 }
