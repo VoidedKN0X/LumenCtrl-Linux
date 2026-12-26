@@ -86,6 +86,10 @@ pub fn switch_row(title: &str, subtitle: Option<&str>, icon_name: Option<&str>, 
     r
 }
 
+/// Letters in one line of an opened choice. The list's height is worked out before its width is known, so
+/// a name that needs two lines has to need them from the start, or the last one is cut off.
+const LIST_CHARS: i32 = 22;
+
 /// A choice from a list (GroupChoice): shows the current one, picks from a popover list.
 pub fn choice_row<T: Clone + PartialEq + 'static>(title: &str, options: Vec<(T, String)>, selected: Option<T>, icon_name: Option<&str>, on: impl Fn(T) + 'static) -> adw::ComboRow {
     let names: Vec<&str> = options.iter().map(|(_, n)| n.as_str()).collect();
@@ -102,7 +106,7 @@ pub fn choice_row<T: Clone + PartialEq + 'static>(title: &str, options: Vec<(T, 
         let Some(i) = i.downcast_ref::<gtk::ListItem>() else { return };
         let Some(name) = i.item().and_downcast::<gtk::StringObject>() else { return };
         let b = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        b.append(&gtk::Label::builder().label(name.string()).xalign(0.0).hexpand(true).wrap(true).build());
+        b.append(&gtk::Label::builder().label(name.string()).xalign(0.0).hexpand(true).wrap(true).width_chars(LIST_CHARS.min(name.string().chars().count() as i32)).max_width_chars(LIST_CHARS).build());
         let check = gtk::Image::from_icon_name("object-select-symbolic");
         if let Some(r) = row.upgrade() {
             let at = i.position();
