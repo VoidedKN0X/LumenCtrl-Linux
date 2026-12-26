@@ -42,6 +42,7 @@ Everything LumenCtrl for Android does, on a Linux phone:
 - **App lock** with an app PIN and optional fingerprint (fprintd), and a "Lock again" timer, the same as every Ctrl app
 - **In your language:** English, Dutch, French and German, following the phone's language
 - **Ctrl Tonal look** (LumenCtrl 0.12 for Android): every screen built from deep tones of one colour family (soft light ones in light mode), from the phone's accent colour with **Colour from wallpaper** (on by default) or from the chosen accent; 28px cards without outlines, fully rounded controls filled with a soft tone, see-through floating pill bars (blurring the photos under them in the library and camera import) whose active tool is a soft accent pill, the "LUMEN/CTRL" wordmark, system fonts only. System, Light, Dark or Black, four accent colours, phone portrait first, works with a mouse too
+- **Short vibrations** when you flip a switch or type your PIN; a firmer one when you hold a photo in the library and after a wrong PIN. They follow the phone's own feedback setting (feedbackd): on silent nothing vibrates. The app has no switch of its own for them.
 
 ## Install on your phone (postmarketOS / Alpine, aarch64)
 
