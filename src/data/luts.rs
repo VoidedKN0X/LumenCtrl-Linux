@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 
-use crate::intact;
+use crate::{intact, saved};
 use crate::data::paths;
 use crate::model::cube_lut::{self, CubeLut};
 
@@ -62,9 +62,9 @@ pub fn list() -> Vec<LutInfo> {
     list_unlocked()
 }
 
-fn write_index(list: &[LutInfo]) {
+fn write_index(list: &[LutInfo]) -> std::io::Result<()> {
     let a: Vec<Value> = list.iter().map(|l| json!({"id": l.id, "name": l.name, "size": l.size})).collect();
-    let _ = intact::write(&index_file(), serde_json::to_string(&a).unwrap_or_default().as_bytes());
+    intact::write(&index_file(), Value::Array(a).to_string().as_bytes())
 }
 
 /// Stores a parsed LUT under `name` and returns it. Call off the main thread.
@@ -72,10 +72,15 @@ pub fn add(lut: CubeLut, name: &str) -> std::io::Result<LutInfo> {
     let mut g = LOCK.lock().unwrap();
     let n = name.trim();
     let info = LutInfo { id: paths::uuid(), name: if n.is_empty() { "LUT".into() } else { n.chars().take(60).collect() }, size: lut.size };
-    write(&paths::luts_dir().join(format!("{}.lut", info.id)), &lut)?;
+    let file = paths::luts_dir().join(format!("{}.lut", info.id));
+    write(&file, &lut)?;
     let mut l = list_unlocked();
     l.push(info.clone());
-    write_index(&l);
+    if let Err(e) = write_index(&l) {
+        // (In no list, nobody would find it.)
+        let _ = std::fs::remove_file(&file);
+        return Err(e);
+    }
     g.push((info.id.clone(), Arc::new(lut)));
     while g.len() > CACHE_MAX {
         g.remove(0);
@@ -90,13 +95,18 @@ pub fn restore(info: &LutInfo, file: &std::path::Path) -> bool {
         return false;
     }
     let Ok(lut) = read(file) else { return false };
-    if write(&paths::luts_dir().join(format!("{}.lut", info.id)), &lut).is_err() {
+    let file = paths::luts_dir().join(format!("{}.lut", info.id));
+    if write(&file, &lut).is_err() {
         return false;
     }
     let mut l = list_unlocked();
     l.push(LutInfo { name: info.name.chars().take(60).collect(), ..info.clone() });
-    write_index(&l);
-    true
+    let ok = write_index(&l).is_ok();
+    if !ok {
+        // (In no list, as in [add].)
+        let _ = std::fs::remove_file(&file);
+    }
+    ok
 }
 
 pub fn rename(id: &str, name: &str) {
@@ -110,7 +120,7 @@ pub fn rename(id: &str, name: &str) {
             i
         })
         .collect();
-    write_index(&l);
+    saved::tell(write_index(&l));
 }
 
 pub fn delete(id: &str) {
@@ -119,7 +129,9 @@ pub fn delete(id: &str) {
     }
     let mut g = LOCK.lock().unwrap();
     let l: Vec<LutInfo> = list_unlocked().into_iter().filter(|i| i.id != id).collect();
-    write_index(&l);
+    if !saved::tell(write_index(&l)) {
+        return;
+    }
     let _ = std::fs::remove_file(paths::luts_dir().join(format!("{id}.lut")));
     g.retain(|(i, _)| i != id);
 }

@@ -90,8 +90,9 @@ pub fn switch_row(title: &str, subtitle: Option<&str>, icon_name: Option<&str>, 
 pub fn choice_row<T: Clone + PartialEq + 'static>(title: &str, options: Vec<(T, String)>, selected: Option<T>, icon_name: Option<&str>, on: impl Fn(T) + 'static) -> adw::ComboRow {
     let names: Vec<&str> = options.iter().map(|(_, n)| n.as_str()).collect();
     let model = gtk::StringList::new(&names);
-    let r = adw::ComboRow::builder().title(glib::markup_escape_text(title)).model(&model).build();
+    let r = adw::ComboRow::builder().title(glib::markup_escape_text(title)).model(&model).use_subtitle(true).build();
     r.set_title_lines(0);
+    r.set_subtitle_lines(0);
     if let Some(n) = icon_name {
         r.add_prefix(&gtk::Image::from_icon_name(n));
     }

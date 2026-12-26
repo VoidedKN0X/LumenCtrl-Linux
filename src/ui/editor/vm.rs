@@ -312,9 +312,7 @@ impl Editor {
     /// Saves the sidecar (a small atomic write: done right away, so steps can't land out of order).
     fn persist(&self) {
         let p = self.params();
-        if let Err(e) = self.catalog().save_params(&self.0.photo, &p) {
-            eprintln!("lumenctrl: saving the edit: {e}");
-        }
+        crate::saved::tell(self.catalog().save_params(&self.0.photo, &p));
     }
 
     pub fn copy_settings(&self) {
@@ -663,8 +661,11 @@ impl Editor {
             vm.versions.push(v.clone());
             vm.versions.clone()
         };
-        let _ = self.catalog().save_versions(&self.0.photo, &list);
-        self.toast(&f("Saved {x}", &[("x", &v.name)]));
+        if crate::saved::tell(self.catalog().save_versions(&self.0.photo, &list)) {
+            self.toast(&f("Saved {x}", &[("x", &v.name)]));
+        } else {
+            self.0.vm.borrow_mut().versions.pop();
+        }
     }
 
     pub fn restore_version(&self, v: &Version) {
@@ -677,14 +678,13 @@ impl Editor {
     }
 
     pub fn delete_version(&self, v: &Version) {
-        let list = {
-            let mut vm = self.0.vm.borrow_mut();
-            if let Some(i) = vm.versions.iter().position(|x| x == v) {
-                vm.versions.remove(i);
-            }
-            vm.versions.clone()
-        };
-        let _ = self.catalog().save_versions(&self.0.photo, &list);
+        let mut list = self.0.vm.borrow().versions.clone();
+        if let Some(i) = list.iter().position(|x| x == v) {
+            list.remove(i);
+        }
+        if crate::saved::tell(self.catalog().save_versions(&self.0.photo, &list)) {
+            self.0.vm.borrow_mut().versions = list;
+        }
     }
 
     // ---------------------------------------------------------------- presets and LUTs
@@ -704,8 +704,9 @@ impl Editor {
         let preset = UserPreset::from_edit(crate::data::paths::uuid(), n, &self.params());
         let mut list = self.0.app.user_presets();
         list.push(preset.clone());
-        self.0.app.set_user_presets(list);
-        self.toast(&f("Saved preset \"{x}\"", &[("x", &preset.name)]));
+        if self.0.app.set_user_presets(list) {
+            self.toast(&f("Saved preset \"{x}\"", &[("x", &preset.name)]));
+        }
         // The open photo now wears exactly this preset.
         let key = preset.key();
         self.edit(&f("Preset {x}", &[("x", &preset.name)]), |p| {
@@ -851,7 +852,7 @@ impl Editor {
         let cat = self.catalog();
         let photo = self.0.photo.clone();
         let app = self.0.app.clone();
-        let _ = cat.save_params(&photo, &params);
+        crate::saved::tell(cat.save_params(&photo, &params));
         bg(
             move || {
                 cat.prune_side_files(&photo, &now);

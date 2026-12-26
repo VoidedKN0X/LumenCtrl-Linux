@@ -122,6 +122,14 @@ impl Window {
 
     /// The library, then the lock screen on top when the app lock asks for it.
     pub fn start(&self) {
+        let me = self.clone();
+        crate::saved::on_failure(move || {
+            let now = me.0.win.is_visible() && !crate::data::lock::is_locked();
+            if now {
+                me.toast(t("This couldn't be saved. Is this phone's storage full?"));
+            }
+            now
+        });
         if crate::data::lock::needs_unlock() {
             crate::data::lock::lock();
         }
@@ -130,6 +138,7 @@ impl Window {
             self.show_lock();
         }
         tell_unreadable(&self.0.win);
+        crate::saved::later();
     }
 
     pub fn show_main(&self) {

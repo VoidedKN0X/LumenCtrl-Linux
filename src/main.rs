@@ -41,6 +41,7 @@ mod media;
 mod model;
 mod render;
 mod rt;
+mod saved;
 mod theme;
 mod ui;
 mod video;

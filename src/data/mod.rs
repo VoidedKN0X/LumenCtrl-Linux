@@ -5,6 +5,7 @@ pub mod camera_import;
 pub mod catalog;
 pub mod import_rules;
 pub mod guard;
+pub mod fprint;
 pub mod lock;
 #[allow(dead_code)]
 pub mod lockstate;

@@ -522,7 +522,7 @@ impl Ed {
         let app = me.app.clone();
         let (tx, rx) = async_channel::bounded::<()>(1);
         std::thread::spawn(move || {
-            let _ = catalog.save_params(&photo, &params);
+            crate::saved::tell(catalog.save_params(&photo, &params));
             catalog.prune_side_files(&photo, &now);
             catalog.refresh_thumb(&photo, &params, &|ph, p| render_thumb(ph, p));
             let _ = tx.send_blocking(());
@@ -680,7 +680,7 @@ impl Ed {
     }
 
     fn persist(&self) {
-        let _ = self.0.app.catalog().save_params(&self.0.photo, &self.params());
+        crate::saved::tell(self.0.app.catalog().save_params(&self.0.photo, &self.params()));
     }
 
     /// After any change: the preview, the player (trim, mute, speed, music), header and overlays;

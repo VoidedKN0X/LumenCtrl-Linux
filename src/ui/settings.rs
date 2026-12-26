@@ -12,7 +12,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gtk::glib;
 
-use crate::data::lock;
+use crate::data::{fprint, lock};
 use crate::data::protected;
 use crate::data::settings::{ExportFormat, LockTimeout, MetadataMode};
 use crate::i18n::{f, plural, t};
@@ -352,13 +352,19 @@ fn build_privacy(app: &App, list: &gtk::ListBox, rebuild: &Rc<RefCell<Option<Rc<
     let on = lock::enabled();
     {
         let w = win.clone();
-        list.append(&switch_row(t("App lock"), Some(t("Ask for an app PIN (and optionally your fingerprint) when opening LumenCtrl, so nobody else can see your library")), None, on, move |v| {
+        let sw = switch_row(t("App lock"), Some(t("Ask for an app PIN (and optionally your fingerprint) when opening LumenCtrl, so nobody else can see your library")), None, on, move |v| {
+            if v == lock::enabled() {
+                return;
+            }
             if v {
                 crate::ui::lock::enable(&w);
             } else {
                 crate::ui::lock::disable(&w);
             }
-        }));
+        });
+        // Left without a PIN: the switch shows the real state again.
+        sw.connect_map(|r| r.set_active(lock::enabled()));
+        list.append(&sw);
     }
     if on {
         let w = win.clone();
@@ -367,28 +373,43 @@ fn build_privacy(app: &App, list: &gtk::ListBox, rebuild: &Rc<RefCell<Option<Rc<
         let fp = switch_row(t("Unlock with fingerprint"), Some(t("Only strong biometrics such as your fingerprint, checked by the phone's secure hardware. The PIN is still needed after a restart and every 72 hours.")), None, fp_enabled, {
             let (a, rb) = (app.clone(), rebuild.clone());
             move |v| {
-                let (a, rb) = (a.clone(), rb.clone());
-                rt::spawn_local(async move {
-                    if v {
-                        let ok = lock::verify_fingerprint().await && rt::run(lock::enable_fingerprint()).await;
+                if !v {
+                    rt::spawn_local(async { rt::run(lock::disable_fingerprint()).await });
+                    return;
+                }
+                // (Left without the PIN: this page is built again, with the row off.)
+                let (a2, rb, at) = (a.clone(), rb.clone(), lock::locks());
+                crate::ui::lock::before_fingerprint(&a.window(), Rc::new(move || {
+                    if lock::locks() != at {
+                        return;
+                    }
+                    // Confirm your fingerprint once before it can unlock.
+                    let (a, rb) = (a2.clone(), rb.clone());
+                    a.toast(t("Touch the fingerprint sensor"));
+                    rt::spawn_local(async move {
+                        let front = a.window().widget().clone();
+                        let matched = fprint::ask(None, || lock::locks() == at && front.is_active()).await == fprint::Answer::Match;
+                        let fingers = if matched { fprint::fingers().await } else { None };
+                        let ok = lock::locks() == at && rt::run(lock::enable_fingerprint(fingers)).await;
+                        if lock::locks() != at {
+                            return;
+                        }
                         if !ok {
                             a.toast(t("Couldn't set up fingerprint unlock"));
                         }
-                    } else {
-                        rt::run(lock::disable_fingerprint()).await;
-                    }
-                    let f_now = rb.borrow().clone();
-                    if let Some(f) = f_now {
-                        f();
-                    }
-                });
+                        let f_now = rb.borrow().clone();
+                        if let Some(f) = f_now {
+                            f();
+                        }
+                    });
+                }));
             }
         });
         if !fp_enabled {
             // fprintd with an enrolled finger is needed.
             let fp2 = fp.clone();
             rt::spawn_local(async move {
-                if !lock::fingerprint_available().await {
+                if !fprint::available().await {
                     fp2.set_subtitle(t("Set up a fingerprint on this phone first"));
                     fp2.set_sensitive(false);
                 }

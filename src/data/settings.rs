@@ -297,7 +297,7 @@ impl Settings {
             "exHdr": e.hdr,
             "vidKeepFps": self.video_keep_fps,
         });
-        let _ = intact::write(&self.path, serde_json::to_string_pretty(&o).unwrap_or_default().as_bytes());
+        crate::saved::json(&o, |b| intact::write(&self.path, b));
     }
 
     pub fn update_lock_timeout(&mut self, v: LockTimeout) {

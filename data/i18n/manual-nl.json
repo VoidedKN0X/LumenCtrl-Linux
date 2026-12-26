@@ -59,5 +59,8 @@
 "Photos: they are all still there, but for one or more of them the edits, versions, stars or name couldn't be read.": "Foto's: ze zijn er allemaal nog, maar van een of meer konden de bewerkingen, versies, sterren of naam niet worden gelezen.",
 "Albums: some may be missing. The photos in them are still there.": "Albums: er kunnen er ontbreken. De foto's erin zijn er nog.",
 "Presets: some of your own may be missing.": "Presets: er kunnen er van jezelf ontbreken.",
-"LUTs: some may be missing from the list. Import them again.": "LUT's: er kunnen er ontbreken in de lijst. Importeer ze opnieuw."
+"LUTs: some may be missing from the list. Import them again.": "LUT's: er kunnen er ontbreken in de lijst. Importeer ze opnieuw.",
+"This couldn't be saved. Is this phone's storage full?": "Dit kon niet worden opgeslagen. Is de opslag van deze telefoon vol?",
+"Couldn't delete everything. Is this phone's storage full or read-only?": "Niet alles kon verwijderd worden. Is de opslag van deze telefoon vol of alleen-lezen?",
+ "Touch the fingerprint sensor": "Raak de vingerafdruksensor aan"
 }

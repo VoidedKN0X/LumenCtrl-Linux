@@ -337,9 +337,10 @@ impl App {
     }
 
     /// Replaces and saves the user's presets.
-    pub fn set_user_presets(&self, list: Vec<UserPreset>) {
-        let _ = crate::data::user_presets::UserPresets::default().save(&list);
+    pub fn set_user_presets(&self, list: Vec<UserPreset>) -> bool {
+        let ok = crate::saved::tell(crate::data::user_presets::UserPresets::default().save(&list));
         self.0.user_presets.replace(list);
+        ok
     }
 
     // ---- Library view state ----
@@ -504,7 +505,9 @@ impl App {
         self.meta_job(move |c| c.flag(&ids, flag));
     }
     pub fn add_to_album(&self, ids: Vec<String>, album: String) {
-        self.meta_job(move |c| c.add_to_album(&ids, &album));
+        self.meta_job(move |c| {
+            c.add_to_album(&ids, &album);
+        });
     }
     pub fn remove_from_album(&self, ids: Vec<String>, album: String) {
         self.meta_job(move |c| c.remove_from_album(&ids, &album));
@@ -514,14 +517,13 @@ impl App {
         let (cat, me) = (self.catalog(), self.clone());
         spawn(
             move || {
-                let a = cat.create_album(&name);
-                if !add.is_empty() {
-                    cat.add_to_album(&add, &a.id);
-                }
-                (a, add.len())
+                let a = cat.create_album(&name)?;
+                (add.is_empty() || cat.add_to_album(&add, &a.id)).then_some((a, add.len()))
             },
-            move |(a, n)| {
+            move |r| {
                 me.refresh();
+                // (saved.rs says when it couldn't be saved.)
+                let Some((a, n)) = r else { return };
                 me.toast(&if n == 0 { t("Album created").to_string() } else { f("Added {x} to {y}", &[("x", &n), ("y", &a.name)]) });
             },
         );
@@ -542,14 +544,21 @@ impl App {
         let photos: Vec<Photo> = self.all_photos().into_iter().filter(|p| ids.contains(&p.id)).collect();
         spawn(
             move || {
-                for p in &photos {
-                    cat.delete(p);
+                let left: Vec<&Photo> = photos.iter().filter(|p| !cat.delete(p)).collect();
+                for p in &left {
+                    // Its edit may be gone, or only the small picture of it: the list shows it as it is now.
+                    let now = cat.photo(&p.id);
+                    render_thumb(&cat, &now, &cat.load_params(&now));
                 }
+                left.len()
             },
-            move |_| {
+            move |left| {
+                if left > 0 {
+                    me.0.thumb_version.set(me.0.thumb_version.get() + 1);
+                }
                 me.clear_selection();
                 me.refresh();
-                me.toast(&f("Removed {x} photo(s)", &[("x", &n)]));
+                me.toast(&if left == 0 { f("Removed {x} photo(s)", &[("x", &n)]) } else { t("Couldn't delete everything. Is this phone's storage full or read-only?").to_string() });
             },
         );
     }
@@ -564,17 +573,25 @@ impl App {
         let (cat, me) = (self.catalog(), self.clone());
         spawn(
             move || {
+                let mut ok = true;
                 for p in &photos {
                     let merged = cat.load_params(p).paste_adjustments_from(&c);
-                    let _ = cat.save_params(p, &merged);
+                    if !crate::saved::tell(cat.save_params(p, &merged)) {
+                        ok = false;
+                        continue;
+                    }
                     let p2 = cat.photo(&p.id);
                     render_thumb(&cat, &p2, &merged);
                 }
+                ok
             },
-            move |_| {
+            move |ok| {
                 me.busy(None);
                 me.0.thumb_version.set(me.0.thumb_version.get() + 1);
                 me.refresh();
+                if !ok {
+                    return;
+                }
                 me.toast(&f("Pasted settings to {x} photo(s)", &[("x", &n)]));
             },
         );

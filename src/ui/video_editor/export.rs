@@ -90,7 +90,7 @@ pub fn sheet(ed: &Ed) {
 
 /// Exports the open clip with its current edit (saved first, as Android does).
 fn export_open(ed: &Ed, edge: u32, share: bool) {
-    let _ = ed.0.app.catalog().save_params(&ed.0.photo, &ed.params());
+    crate::saved::tell(ed.0.app.catalog().save_params(&ed.0.photo, &ed.params()));
     let cancel = Arc::new(AtomicBool::new(false));
     let w = ed.weak();
     let c2 = cancel.clone();

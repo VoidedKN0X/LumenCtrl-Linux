@@ -24,7 +24,7 @@ use std::sync::Mutex;
 
 use serde_json::{Value, json};
 
-use crate::intact;
+use crate::{intact, saved};
 use crate::data::paths;
 use crate::i18n::t;
 use crate::img::{Gray, Rgba};
@@ -541,22 +541,25 @@ impl Catalog {
         out
     }
 
-    fn write_meta(&self, id: &str, meta: &PhotoMeta) {
+    /// (A failure is said, saved.rs.)
+    fn write_meta(&self, id: &str, meta: &PhotoMeta) -> bool {
         let file = self.meta_file(id);
         let mut c = self.meta_cache.lock().unwrap();
         // Forgotten first, so a write that fails part-way can never leave an entry that differs
         // from the file; remembered only when the new file really took the old one's place.
         c.remove(id);
-        if atomic_write(&file, meta.to_json().to_string().as_bytes()).is_ok() {
+        let ok = saved::tell(atomic_write(&file, meta.to_json().to_string().as_bytes()));
+        if ok {
             c.insert(id.to_string(), meta.clone());
         }
+        ok
     }
 
-    pub fn update_meta(&self, ids: &[String], transform: &dyn Fn(PhotoMeta) -> PhotoMeta) {
-        for id in ids {
+    pub fn update_meta(&self, ids: &[String], transform: &dyn Fn(PhotoMeta) -> PhotoMeta) -> bool {
+        ids.iter().fold(true, |ok, id| {
             let m = self.photo(id).meta;
-            self.write_meta(id, &transform(m));
-        }
+            self.write_meta(id, &transform(m)) & ok
+        })
     }
 
     /// Stars (0..5) for each photo.
@@ -571,8 +574,8 @@ impl Catalog {
         self.update_meta(ids, &|m| PhotoMeta { flag: f, ..m });
     }
 
-    pub fn add_to_album(&self, ids: &[String], album: &str) {
-        self.update_meta(ids, &|m| m.with_album(album));
+    pub fn add_to_album(&self, ids: &[String], album: &str) -> bool {
+        self.update_meta(ids, &|m| m.with_album(album))
     }
 
     pub fn remove_from_album(&self, ids: &[String], album: &str) {
@@ -629,19 +632,19 @@ impl Catalog {
         entries(&self.albums_file(), |o| Some(Album { id: o.get("id")?.as_str()?.into(), name: o.get("name")?.as_str()?.into() }))
     }
 
-    fn write_albums(&self, list: &[Album]) {
+    fn write_albums(&self, list: &[Album]) -> bool {
         let a: Vec<Value> = list.iter().map(|a| json!({"id": a.id, "name": a.name})).collect();
-        let _ = atomic_write(&self.albums_file(), Value::Array(a).to_string().as_bytes());
+        saved::tell(atomic_write(&self.albums_file(), Value::Array(a).to_string().as_bytes()))
     }
 
-    pub fn create_album(&self, name: &str) -> Album {
+    /// None: it couldn't be saved.
+    pub fn create_album(&self, name: &str) -> Option<Album> {
         let _g = self.albums_lock.lock().unwrap();
         let n = name.trim();
         let a = Album { id: paths::uuid(), name: if n.is_empty() { t("Album").to_string() } else { n.to_string() } };
         let mut l = self.albums_unlocked();
         l.push(a.clone());
-        self.write_albums(&l);
-        a
+        self.write_albums(&l).then_some(a)
     }
 
     pub fn rename_album(&self, id: &str, name: &str) {
@@ -656,7 +659,9 @@ impl Catalog {
         {
             let _g = self.albums_lock.lock().unwrap();
             let l: Vec<Album> = self.albums_unlocked().into_iter().filter(|a| a.id != id).collect();
-            self.write_albums(&l);
+            if !self.write_albums(&l) {
+                return;
+            }
         }
         for p in self.photos().into_iter().filter(|p| p.meta.in_album(id)) {
             self.write_meta(&p.id, &p.meta.clone().without_album(id));
@@ -665,13 +670,14 @@ impl Catalog {
 
     // ---- Delete ----
 
-    /// Deletes a photo and every file that belongs to it.
-    pub fn delete(&self, photo: &Photo) {
-        for f in [&photo.original, &photo.sidecar, &photo.thumb] {
-            let _ = std::fs::remove_file(f);
-        }
-        for f in self.files_of(&photo.id) {
-            let _ = std::fs::remove_file(f);
+    /// Deletes a photo and every file that belongs to it. False: something is still there; then the photo itself is
+    /// too, and with it the way to try again.
+    pub fn delete(&self, photo: &Photo) -> bool {
+        // (What is gone already counts.)
+        let remove = |f: &Path| std::fs::remove_file(f).is_ok() || f.symlink_metadata().is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
+        let mut ok = true;
+        for f in self.files_of(&photo.id).iter().chain([&photo.sidecar, &photo.thumb]).filter(|f| **f != photo.original) {
+            ok &= remove(f);
         }
         // Music copies still being written, and copies of what couldn't be read.
         if let Ok(rd) = std::fs::read_dir(&self.dir) {
@@ -679,7 +685,7 @@ impl Catalog {
             for e in rd.flatten() {
                 let n = e.file_name().to_string_lossy().into_owned();
                 if n.starts_with(&pre) || (n.starts_with(&photo.id) && n.contains(".unreadable-")) {
-                    let _ = std::fs::remove_file(e.path());
+                    ok &= remove(&e.path());
                 }
             }
         }
@@ -687,11 +693,12 @@ impl Catalog {
             let pre = format!("{}_", photo.id);
             for e in rd.flatten() {
                 if e.file_name().to_string_lossy().starts_with(&pre) {
-                    let _ = std::fs::remove_file(e.path());
+                    ok &= remove(&e.path());
                 }
             }
         }
         self.meta_cache.lock().unwrap().remove(&photo.id);
+        ok && remove(&photo.original)
     }
 
     // ---- Per-photo side files ----
@@ -1845,6 +1852,19 @@ mod tests {
     }
 
     #[test]
+    fn a_photo_that_is_only_half_deleted_stays() {
+        let (root, c) = setup("half-deleted");
+        let id = c.import_rgba(&Rgba::filled(4, 4, [200, 0, 0, 255]), "One").unwrap();
+        // A folder with something in it can't be deleted as a file, by nobody.
+        let stuck = c.versions_file(&id);
+        std::fs::create_dir_all(stuck.join("x")).unwrap();
+        assert!(!c.delete(&c.photo(&id)) && c.photos().len() == 1);
+        std::fs::remove_dir_all(&stuck).unwrap();
+        assert!(c.delete(&c.photo(&id)) && c.photos().is_empty() && c.files_of(&id).is_empty());
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
     fn rate_flag_albums_filters_versions_delete() {
         let _g = TEST_ENV.lock().unwrap_or_else(|e| e.into_inner());
         let (root, c) = setup("ops");
@@ -1855,7 +1875,7 @@ mod tests {
         c.rate(&ids[..1], 5);
         c.flag(&ids[1..2], -1);
         c.flag(&ids[2..3], 1);
-        let a = c.create_album("  ");
+        let a = c.create_album("  ").unwrap();
         assert_eq!(a.name, "Album");
         c.rename_album(&a.id, "Holiday");
         c.add_to_album(&ids[..2], &a.id);

@@ -1058,7 +1058,7 @@ mod tests {
         std::fs::write(&src, tiny_jpeg()).unwrap();
         let ids = cat.import(&[src.clone(), src.clone()]);
         assert_eq!(ids.len(), 2);
-        let album = cat.create_album("Trip");
+        let album = cat.create_album("Trip").unwrap();
         cat.add_to_album(&ids[..1], &album.id);
         cat.rate(&ids[..1], 4);
         let p0 = cat.photo(&ids[0]);

@@ -645,5 +645,8 @@
 "Photos: they are all still there, but for one or more of them the edits, versions, stars or name couldn't be read.": "Fotos: Alle sind noch da, aber bei einem oder mehreren konnten Bearbeitungen, Versionen, Sterne oder Name nicht gelesen werden.",
 "Albums: some may be missing. The photos in them are still there.": "Alben: Einige können fehlen. Die Fotos darin sind noch da.",
 "Presets: some of your own may be missing.": "Presets: Einige deiner eigenen können fehlen.",
-"LUTs: some may be missing from the list. Import them again.": "LUTs: In der Liste können einige fehlen. Importiere sie erneut."
+"LUTs: some may be missing from the list. Import them again.": "LUTs: In der Liste können einige fehlen. Importiere sie erneut.",
+"This couldn't be saved. Is this phone's storage full?": "Das konnte nicht gespeichert werden. Ist der Speicher dieses Telefons voll?",
+"Couldn't delete everything. Is this phone's storage full or read-only?": "Es konnte nicht alles gelöscht werden. Ist der Speicher dieses Telefons voll oder schreibgeschützt?",
+"A fingerprint was added or removed. Unlock with your PIN, then turn fingerprint unlock on again.": "Ein Fingerabdruck wurde hinzugefügt oder entfernt. Entsperre mit deiner PIN und aktiviere das Entsperren per Fingerabdruck dann erneut."
 }
