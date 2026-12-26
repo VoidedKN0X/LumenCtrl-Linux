@@ -93,8 +93,8 @@ pub fn choice_row<T: Clone + PartialEq + 'static>(title: &str, options: Vec<(T, 
     let r = adw::ComboRow::builder().title(glib::markup_escape_text(title)).model(&model).use_subtitle(true).build();
     r.set_title_lines(0);
     r.set_subtitle_lines(0);
-    // (The first value isn't put there by itself.)
-    let said = |r: &adw::ComboRow, name: Option<&(T, String)>| r.set_subtitle(&glib::markup_escape_text(name.map_or("", |(_, n)| n)));
+    // (The first value isn't put there by itself. This subtitle is plain text, not markup as the title is.)
+    let said = |r: &adw::ComboRow, name: Option<&(T, String)>| r.set_subtitle(name.map_or("", |(_, n)| n));
     // The list with every name whole (the row's own cuts them off at large text).
     let factory = gtk::SignalListItemFactory::new();
     let row = r.downgrade();
