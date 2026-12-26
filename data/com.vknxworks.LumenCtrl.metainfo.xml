@@ -94,6 +94,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.16" date="2026-12-26">
+      <description>
+        <p>Fingerprint:</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/LumenCtrl-Linux/releases/tag/v1.0.16</url>
+    </release>
     <release version="1.0.15" date="2026-12-25">
       <description>
         <p>The keys of the PIN page stay in place while its text changes; at large text, taps could miss. New: short vibrations on tabs, switches and PIN keys, and a firmer one for a wrong PIN, in the same places as on Android. They follow the phone's own feedback setting. Opening a video waits for the phone's sound output no longer than its first frame, and the video editor never waits for the sound service. The library isn't exported while its list of LUTs can't be read (going by the code). Fingerprint not tried.</p>

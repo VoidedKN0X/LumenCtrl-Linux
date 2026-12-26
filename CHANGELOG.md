@@ -4,6 +4,26 @@ What changed in each release of LumenCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.LumenCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.16 (2026-12-26)
+
+Fingerprint:
+
+- Turning on "Unlock with fingerprint" asks for your PIN first now, so that nobody else can add a finger as a way in.
+- When a fingerprint is added to or removed from the phone, only your PIN opens LumenCtrl until you turn fingerprint unlock on again. If you had it on already, LumenCtrl asks for your PIN once after this update and notes the fingers of that moment.
+- The fingerprint reader is given back when you leave LumenCtrl, and the question comes back by itself when you return. A finger that comes too late opens nothing.
+
+The app lock stays on when it comes on while you are turning it off, or while your PIN is being checked.
+
+What can't be saved (a setting, an edit, an album) is said, once, and not over the lock.
+
+A photo that can't be deleted completely stays in the library, so that you can try again (found by reading).
+
+The page that asks for your PIN in Settings has a back button now, and leaving it changes nothing.
+
+"Lock again" in Settings shows the whole choice under its title.
+
+Tried on a Fairphone 6 and on a PC with the phone's system, with made-up photos and a stand-in fingerprint reader. Not tried: a real finger, and what the phone's own lock screen does with the reader.
+
 ## v1.0.15 (2026-12-25)
 
 The keys of the PIN page stay in place while its text changes; at large text, taps could miss. New: short vibrations on tabs, switches and PIN keys, and a firmer one for a wrong PIN, in the same places as on Android. They follow the phone's own feedback setting. Opening a video waits for the phone's sound output no longer than its first frame, and the video editor never waits for the sound service. The library isn't exported while its list of LUTs can't be read (going by the code). Fingerprint not tried.
