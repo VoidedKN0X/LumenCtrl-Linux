@@ -648,5 +648,6 @@
 "LUTs: some may be missing from the list. Import them again.": "LUTs: In der Liste können einige fehlen. Importiere sie erneut.",
 "This couldn't be saved. Is this phone's storage full?": "Das konnte nicht gespeichert werden. Ist der Speicher dieses Telefons voll?",
 "Couldn't delete everything. Is this phone's storage full or read-only?": "Es konnte nicht alles gelöscht werden. Ist der Speicher dieses Telefons voll oder schreibgeschützt?",
-"A fingerprint was added or removed. Unlock with your PIN, then turn fingerprint unlock on again.": "Ein Fingerabdruck wurde hinzugefügt oder entfernt. Entsperre mit deiner PIN und aktiviere das Entsperren per Fingerabdruck dann erneut."
+"A fingerprint was added or removed. Unlock with your PIN, then turn fingerprint unlock on again.": "Ein Fingerabdruck wurde hinzugefügt oder entfernt. Entsperre mit deiner PIN und aktiviere das Entsperren per Fingerabdruck dann erneut.",
+"Touch the fingerprint sensor": "Berühre den Fingerabdrucksensor"
 }

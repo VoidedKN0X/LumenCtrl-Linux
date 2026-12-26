@@ -288,6 +288,10 @@ async fn store_pin(pin: &str, key: &[u8; 32]) -> bool {
 
 /// Turns the app lock on with [pin].
 pub async fn set_up(pin: String) -> bool {
+    // (Never over a lock that is on.)
+    if enabled() {
+        return false;
+    }
     let mut key = [0u8; 32];
     rand::thread_rng().fill_bytes(&mut key);
     if !store_pin(&pin, &key).await {

@@ -378,8 +378,8 @@ fn build_privacy(app: &App, list: &gtk::ListBox, rebuild: &Rc<RefCell<Option<Rc<
                     return;
                 }
                 // (Left without the PIN: this page is built again, with the row off.)
-                let (a2, rb, at) = (a.clone(), rb.clone(), lock::locks());
-                crate::ui::lock::before_fingerprint(&a.window(), Rc::new(move || {
+                let (a2, rb) = (a.clone(), rb.clone());
+                crate::ui::lock::before_fingerprint(&a.window(), Rc::new(move |at| {
                     if lock::locks() != at {
                         return;
                     }

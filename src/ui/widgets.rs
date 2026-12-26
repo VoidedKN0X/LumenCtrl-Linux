@@ -93,12 +93,33 @@ pub fn choice_row<T: Clone + PartialEq + 'static>(title: &str, options: Vec<(T, 
     let r = adw::ComboRow::builder().title(glib::markup_escape_text(title)).model(&model).use_subtitle(true).build();
     r.set_title_lines(0);
     r.set_subtitle_lines(0);
+    // (The first value isn't put there by itself.)
+    let said = |r: &adw::ComboRow, name: Option<&(T, String)>| r.set_subtitle(&glib::markup_escape_text(name.map_or("", |(_, n)| n)));
+    // The list with every name whole (the row's own cuts them off at large text).
+    let factory = gtk::SignalListItemFactory::new();
+    let row = r.downgrade();
+    factory.connect_bind(move |_, i| {
+        let Some(i) = i.downcast_ref::<gtk::ListItem>() else { return };
+        let Some(name) = i.item().and_downcast::<gtk::StringObject>() else { return };
+        let b = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        b.append(&gtk::Label::builder().label(name.string()).xalign(0.0).hexpand(true).wrap(true).build());
+        let check = gtk::Image::from_icon_name("object-select-symbolic");
+        if let Some(r) = row.upgrade() {
+            let at = i.position();
+            r.bind_property("selected", &check, "opacity").transform_to(move |_, n: u32| Some(if n == at { 1.0f64 } else { 0.0 })).sync_create().build();
+        }
+        b.append(&check);
+        i.set_child(Some(&b));
+    });
+    r.set_list_factory(Some(&factory));
     if let Some(n) = icon_name {
         r.add_prefix(&gtk::Image::from_icon_name(n));
     }
     let idx = selected.and_then(|s| options.iter().position(|(v, _)| *v == s)).unwrap_or(gtk::INVALID_LIST_POSITION as usize);
     r.set_selected(idx as u32);
+    said(&r, options.get(idx));
     r.connect_selected_notify(move |r| {
+        said(r, options.get(r.selected() as usize));
         if let Some((v, _)) = options.get(r.selected() as usize) {
             on(v.clone());
         }

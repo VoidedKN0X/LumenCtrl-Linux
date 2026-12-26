@@ -648,5 +648,6 @@
 "LUTs: some may be missing from the list. Import them again.": "LUT's: er kunnen er ontbreken in de lijst. Importeer ze opnieuw.",
 "This couldn't be saved. Is this phone's storage full?": "Dit kon niet worden opgeslagen. Is de opslag van deze telefoon vol?",
 "Couldn't delete everything. Is this phone's storage full or read-only?": "Niet alles kon verwijderd worden. Is de opslag van deze telefoon vol of alleen-lezen?",
-"A fingerprint was added or removed. Unlock with your PIN, then turn fingerprint unlock on again.": "Er is een vingerafdruk toegevoegd of verwijderd. Ontgrendel met je pincode en zet ontgrendelen met vingerafdruk daarna opnieuw aan."
+"A fingerprint was added or removed. Unlock with your PIN, then turn fingerprint unlock on again.": "Er is een vingerafdruk toegevoegd of verwijderd. Ontgrendel met je pincode en zet ontgrendelen met vingerafdruk daarna opnieuw aan.",
+"Touch the fingerprint sensor": "Raak de vingerafdruksensor aan"
 }

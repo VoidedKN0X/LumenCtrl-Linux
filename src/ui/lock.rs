@@ -603,13 +603,14 @@ pub fn disable(win: &Window) {
     })));
 }
 
-/// The PIN before a finger can open the app: only who knows it decides that. `then` runs after the right one.
-pub fn before_fingerprint(win: &Window, then: Rc<dyn Fn()>) {
-    flow_page(win, t("Unlock with fingerprint"), t("Enter your current PIN").into(), true, true, Rc::new(move |_pin, _| {
+/// The PIN before a finger can open the app: only who knows it decides that. `then` runs after the right one, with how
+/// often the app had been locked before it was checked.
+pub fn before_fingerprint(win: &Window, then: Rc<dyn Fn(u32)>) {
+    flow_page(win, t("Unlock with fingerprint"), t("Enter your current PIN").into(), true, true, Rc::new(move |_pin, at| {
         // (After the page has closed.)
         gtk::glib::idle_add_local_once({
             let then = then.clone();
-            move || then()
+            move || then(at)
         });
         Box::pin(async { true })
     }));
