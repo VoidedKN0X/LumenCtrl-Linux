@@ -146,7 +146,7 @@ pub(super) struct Inner {
 impl Ed {
     fn new(app: &App, photo: Photo, params: EditParams, versions: Vec<Version>) -> Ed {
         let preview = Preview::new();
-        let title = gtk::Label::new(None);
+        let title = gtk::Label::builder().wrap(true).justify(gtk::Justification::Center).build();
         title.add_css_class("vid-mono");
         let undo = gtk::Button::from_icon_name("edit-undo-symbolic");
         undo.set_tooltip_text(Some(t("Undo")));

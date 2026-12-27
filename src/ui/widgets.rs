@@ -143,10 +143,59 @@ pub fn button(text: &str, icon_name: Option<&str>, on: impl Fn(&gtk::Button) + '
     b
 }
 
+/// The words of a button with an icon stay whole with large text: smaller when they don't fit beside what else is in the
+/// row (`outer`, as in [crate::ui::fit::number]), or with 0 on more lines. Without it they ended in "…".
+pub fn whole_words(b: &gtk::Button, outer: i32) {
+    let Some(c) = b.child().and_downcast::<adw::ButtonContent>() else { return };
+    c.set_can_shrink(false);
+    if outer == 0 {
+        return crate::ui::fit::button(b);
+    }
+    fn label(w: &gtk::Widget) -> Option<gtk::Label> {
+        if let Some(l) = w.downcast_ref::<gtk::Label>() {
+            return Some(l.clone());
+        }
+        let mut c = w.first_child();
+        while let Some(x) = c {
+            if let Some(l) = label(&x) {
+                return Some(l);
+            }
+            c = x.next_sibling();
+        }
+        None
+    }
+    if let Some(l) = label(c.upcast_ref()) {
+        crate::ui::fit::number(&l, outer);
+    }
+}
+
 pub fn flat(text: &str, on: impl Fn(&gtk::Button) + 'static) -> gtk::Button {
     let b = gtk::Button::builder().label(text).css_classes(["flat"]).build();
     b.connect_clicked(on);
     b
+}
+
+/// The buttons of a question show their whole text, on two lines when it's long in large text.
+fn whole_buttons(w: &gtk::Widget) {
+    if let Some(l) = w.downcast_ref::<gtk::Button>().and_then(|b| b.child()).and_downcast::<gtk::Label>() {
+        l.set_ellipsize(gtk::pango::EllipsizeMode::None);
+        l.set_wrap(true);
+        l.set_justify(gtk::Justification::Center);
+        // (The dialog counts with one line: the room for a second one is asked for when its width is known.)
+        l.add_tick_callback(|l, _| {
+            if l.width() == 0 {
+                return glib::ControlFlow::Continue;
+            }
+            l.set_height_request(l.measure(gtk::Orientation::Vertical, l.width()).1);
+            glib::ControlFlow::Break
+        });
+        return;
+    }
+    let mut c = w.first_child();
+    while let Some(ch) = c {
+        whole_buttons(&ch);
+        c = ch.next_sibling();
+    }
 }
 
 /// A confirmation dialog (ConfirmDialog in Ui.kt).
@@ -160,6 +209,7 @@ pub fn confirm(parent: &impl IsA<gtk::Widget>, title: &str, body: &str, confirm_
             on();
         }
     });
+    d.connect_map(|d| whole_buttons(d.upcast_ref()));
     d.present(Some(parent));
     auto_respond(&d);
 }

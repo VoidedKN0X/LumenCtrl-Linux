@@ -196,11 +196,14 @@ pub fn open(app: &App, ids: Vec<String>) {
     let titles = vbox(2);
     titles.set_hexpand(true);
     titles.append(&mono(t("Collage")));
-    titles.append(&gtk::Label::builder().label(f("{x} photos", &[("x", &ids.len())])).xalign(0.0).css_classes(["lumen-title"]).build());
+    let how_many = gtk::Label::builder().label(f("{x} photos", &[("x", &ids.len())])).xalign(0.0).css_classes(["lumen-title"]).build();
+    crate::ui::fit::number(&how_many, 270);
+    titles.append(&how_many);
     head.append(&titles);
     let save = button(t("Save"), Some("folder-download-symbolic"), |_| {});
     save.add_css_class("suggested-action");
     save.add_css_class("pill");
+    whole_words(&save, 295);
     save.set_valign(gtk::Align::Center);
     save.set_sensitive(false);
     head.append(&save);
@@ -260,10 +263,12 @@ pub fn open(app: &App, ids: Vec<String>) {
     };
     let n_layouts = templates(ids.len()).len();
     let (s2, r2) = (st.clone(), redraw.clone());
-    controls.append(&chip_group((0..n_layouts).map(|i| (i, f("Layout {x}", &[("x", &(i + 1))]))).collect(), 0, Rc::new(move |i| {
+    let layouts = chip_group((0..n_layouts).map(|i| (i, f("Layout {x}", &[("x", &(i + 1))]))).collect(), 0, Rc::new(move |i| {
         s2.template.set(i);
         r2();
-    })));
+    }));
+    let sideways = |row: &gtk::Box| gtk::ScrolledWindow::builder().child(row).vscrollbar_policy(gtk::PolicyType::Never).hscrollbar_policy(gtk::PolicyType::External).propagate_natural_height(true).build();
+    controls.append(&sideways(&layouts));
     controls.append(&mono(t("Shape")));
     let shape_row = hbox(12);
     let (s2, r2) = (st.clone(), redraw.clone());
@@ -276,7 +281,7 @@ pub fn open(app: &App, ids: Vec<String>) {
         s2.bg.set(i);
         r2();
     })));
-    controls.append(&gtk::ScrolledWindow::builder().child(&shape_row).vscrollbar_policy(gtk::PolicyType::Never).hscrollbar_policy(gtk::PolicyType::External).propagate_natural_height(true).build());
+    controls.append(&sideways(&shape_row));
     let (s2, r2) = (st.clone(), redraw.clone());
     controls.append(&slider(t("Spacing"), 0.03, 0.01, 0.01, move |v| {
         s2.gap.set(v);

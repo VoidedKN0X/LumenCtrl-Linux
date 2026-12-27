@@ -467,7 +467,8 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     sel_header.set_visible(false);
     let sel_count = gtk::Label::builder().xalign(0.0).css_classes(["lumen-title"]).build();
 
-    let stack = gtk::Stack::builder().vexpand(true).transition_type(gtk::StackTransitionType::None).build();
+    // (A page that is not shown says nothing about how wide the shown one is.)
+    let stack = gtk::Stack::builder().vexpand(true).hhomogeneous(false).transition_type(gtk::StackTransitionType::None).build();
     let bar = floating_bar();
     let sel_bar = floating_bar();
     sel_bar.set_visible(false);
@@ -531,12 +532,15 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         sel_header.append(&icon_button("window-close-symbolic", t("Clear selection"), move || a.clear_selection()));
         let col = vbox(2);
         col.set_hexpand(true);
-        col.append(&mono(t("Selected")));
+        let selected = mono(t("Selected"));
+        crate::ui::fit::number(&selected, 270);
+        col.append(&selected);
         col.append(&sel_count);
         sel_header.append(&col);
         let a = app.clone();
         let all = button(t("Select all"), Some("edit-select-all-symbolic"), move |_| a.select_all());
         all.add_css_class("flat");
+        whole_words(&all, 285);
         all.set_valign(gtk::Align::Center);
         sel_header.append(&all);
     }
@@ -590,7 +594,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         let card = vbox(12);
         card.add_css_class("ctrl-card");
         card.append(&mono(t("Empty")));
-        card.append(&gtk::Label::builder().label(t("No photos yet")).xalign(0.0).css_classes(["lumen-title"]).build());
+        card.append(&gtk::Label::builder().label(t("No photos yet")).xalign(0.0).wrap(true).css_classes(["lumen-title"]).build());
         card.append(&label(t("Import from your gallery, take a photo, or share images into Lumen from any app. Originals are copied into private storage and never modified."), &["dim-label"]));
         let a = app.clone();
         let imp = button(t("Import photos"), Some("insert-image-symbolic"), move |_| pick_files(&a));
@@ -621,6 +625,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         imp.add_css_class("suggested-action");
         imp.add_css_class("pill");
         imp.add_css_class("lumen-bar-main");
+        whole_words(&imp, 285);
         bar.append(&imp);
         bar.append(&gtk::Box::builder().hexpand(true).build());
         let l = Rc::downgrade(&lib);
@@ -1018,7 +1023,8 @@ fn update(lib: &Rc<Lib>, data: bool) {
 /// CtrlChip: a pill toggle (not a radio group: the app state decides which one is on).
 pub fn chip(text: &str, on: bool, icon: Option<&str>, click: impl Fn() + 'static) -> gtk::Button {
     let b = match icon {
-        Some(i) => gtk::Button::builder().child(&adw::ButtonContent::builder().can_shrink(true).label(text).icon_name(i).build()).build(),
+        // (Its rows scroll sideways, so a long name keeps its whole width.)
+        Some(i) => gtk::Button::builder().child(&adw::ButtonContent::builder().label(text).icon_name(i).build()).build(),
         None => gtk::Button::with_label(text),
     };
     b.add_css_class("chip");

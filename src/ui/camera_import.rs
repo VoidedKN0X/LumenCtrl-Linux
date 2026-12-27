@@ -71,16 +71,17 @@ pub fn open(app: &App) {
     let import_btn = button(t("Import"), Some("folder-download-symbolic"), |_| {});
     import_btn.add_css_class("pill");
     import_btn.add_css_class("lumen-bar-main");
-    bar.append(&import_btn);
-    bar.append(&gtk::Box::builder().hexpand(true).build());
+    // Beside each other, or with large text the note under the button (it squeezed "Import" to a letter or two).
+    let line = adw::WrapBox::builder().child_spacing(8).line_spacing(4).wrap_policy(adw::WrapPolicy::Minimum).justify(adw::JustifyMode::Spread).justify_last_line(true).hexpand(true).build();
+    line.append(&import_btn);
     let note = mono(t("Copied to private library"));
     note.set_margin_end(12);
-    // Two lines when it's long: on one line it squeezed "Import" to a letter.
     note.set_wrap(true);
     note.set_width_chars(16);
     note.set_justify(gtk::Justification::Right);
     note.set_xalign(1.0);
-    bar.append(&note);
+    line.append(&note);
+    bar.append(&line);
     let overlay = gtk::Overlay::builder().child(&root).build();
     // The bar floats over the camera's photos with them blurred behind it (blurbar.rs).
     // What the bar blurs gets the page colour, so nothing sharp shows through the blur.
@@ -288,7 +289,7 @@ fn update_selection(s: &Rc<Screen>) {
         check.set_visible(on);
     }
     let n = sel.len();
-    s.import_btn.set_child(Some(&adw::ButtonContent::builder().can_shrink(true).label(if n == 0 { t("Import").to_string() } else { f("Import {x}", &[("x", &n)]) }).icon_name("folder-download-symbolic").build()));
+    s.import_btn.set_child(Some(&adw::ButtonContent::builder().label(if n == 0 { t("Import").to_string() } else { f("Import {x}", &[("x", &n)]) }).icon_name("folder-download-symbolic").build()));
     if n == 0 {
         s.import_btn.remove_css_class("suggested-action");
     } else {

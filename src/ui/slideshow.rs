@@ -134,6 +134,7 @@ pub fn open(app: &App, ids: Vec<String>) {
     stack.set_visible_child_name("loading");
 
     let counter = gtk::Label::builder().css_classes(["mono-label", "lumen-on-black"]).build();
+    crate::ui::fit::number(&counter, 345);
     let play = gtk::Button::builder().icon_name("media-playback-pause-symbolic").tooltip_text(t("Pause")).css_classes(["circular", "suggested-action", "lumen-icon-btn"]).build();
     let show = Rc::new(Show {
         app: app.clone(),

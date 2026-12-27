@@ -192,6 +192,7 @@ pub fn show(app: &App, ids: Vec<String>) {
     save.add_css_class("suggested-action");
     save.add_css_class("pill");
     save.set_hexpand(true);
+    whole_words(&save, 0);
     let share = button(t("Share"), Some("lumenctrl-share-symbolic"), |_| {});
     share.add_css_class("pill");
     content.append(&action_row(app, &save, &share));
@@ -247,6 +248,7 @@ pub fn video_sheet(app: &App, title: &str, on: impl Fn(u32, bool) + 'static) {
     save.add_css_class("suggested-action");
     save.add_css_class("pill");
     save.set_hexpand(true);
+    whole_words(&save, 0);
     let share = button(t("Share"), Some("lumenctrl-share-symbolic"), |_| {});
     share.add_css_class("pill");
     content.append(&action_row(app, &save, &share));
@@ -300,10 +302,11 @@ mod tests {
 
 /// "30 fps" or "Same as source" for video exports (both video sheets); the choice is remembered.
 /// Same as source: what the clip was filmed at, up to 60 frames a second (larger files).
-pub fn fps_row(app: &App) -> gtk::Box {
+pub fn fps_row(app: &App) -> adw::WrapBox {
     let keep = app.settings().video_keep_fps;
     crate::video::export::KEEP_SOURCE_FPS.store(keep, std::sync::atomic::Ordering::Relaxed);
-    let row = hbox(6);
+    // (Below each other in large text: beside each other they made the sheet wider than the screen.)
+    let row = adw::WrapBox::builder().child_spacing(6).line_spacing(6).build();
     let buttons: Rc<RefCell<Vec<(bool, gtk::Button)>>> = Rc::new(RefCell::new(vec![]));
     for (name, k) in [(t("30 fps"), false), (t("Same as source"), true)] {
         let (a, bs) = (app.clone(), buttons.clone());

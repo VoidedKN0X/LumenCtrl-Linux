@@ -31,13 +31,8 @@ struct Pad {
 impl Pad {
     fn show_pin(&self) {
         let n = self.pin.borrow().len();
+        // (Dots that don't fit beside each other are drawn smaller: fit::number.)
         self.dots.set_label(&if n == 0 { "·".repeat(PIN_MIN) } else { "●".repeat(n) });
-        // More than nine dots are drawn smaller, so a PIN of the longest kind still fits a narrow phone.
-        if n > 9 {
-            self.dots.add_css_class("pin-dots-long");
-        } else {
-            self.dots.remove_css_class("pin-dots-long");
-        }
         self.ok.set_visible(n >= PIN_MIN);
         self.finger.set_visible(n < PIN_MIN && self.finger.widget_name() == "on");
     }
@@ -100,6 +95,7 @@ fn pad(title: &str, on_submit: Rc<dyn Fn(String)>, fingerprint: Option<Rc<dyn Fn
     room.set_visible_child(&message);
     root.append(&room);
     let dots = gtk::Label::builder().css_classes(["pin-dots"]).build();
+    crate::ui::fit::number(&dots, 40);
     root.append(&dots);
     let grid = gtk::Grid::builder().row_spacing(10).column_spacing(18).halign(gtk::Align::Center).build();
     let ok = gtk::Button::builder().label(t("OK")).css_classes(["pin-key", "suggested-action"]).build();
@@ -118,6 +114,9 @@ fn pad(title: &str, on_submit: Rc<dyn Fn(String)>, fingerprint: Option<Rc<dyn Fn
         let b = gtk::Button::builder().label(*d).css_classes(["pin-key", "flat"]).build();
         if *d == "⌫" {
             b.set_tooltip_text(Some(t("Delete")));
+            // (Its name for a screen reader. Without the first line the button goes on pointing to its sign.)
+            b.reset_relation(gtk::AccessibleRelation::LabelledBy);
+            b.update_property(&[gtk::accessible::Property::Label(t("Delete"))]);
         }
         let (p2, d2) = (p.clone(), d.to_string());
         b.connect_clicked(move |_| {
@@ -512,6 +511,13 @@ fn flow_page(win: &Window, title: &str, intro: String, verify_current: bool, ver
                     });
                 }
             };
+            // Locked since the current PIN was checked (a finger may have opened it again): that one is asked first once more.
+            if verify_current && step.get() > 0 && lock::locks() != at.get() {
+                first.borrow_mut().clear();
+                step.set(0);
+                p.clear();
+                return p.set_message(t("Enter your current PIN"), false);
+            }
             match step.get() {
                 0 => {
                     p.set_enabled(false);
@@ -601,6 +607,13 @@ pub fn disable(win: &Window) {
     flow_page(win, t("Turn off app lock"), t("Enter your app PIN to turn the lock off.").into(), true, true, Rc::new(|_pin, at| Box::pin(async move {
         rt::run(lock::disable_since(at)).await
     })));
+}
+
+/// True while the page that shows now stays in front: a question to the reader belongs to that page, and ends with it.
+pub fn page_stays(win: &Window) -> impl Fn() -> bool + 'static {
+    let nav = win.nav().clone();
+    let page = nav.visible_page();
+    move || nav.visible_page() == page
 }
 
 /// The PIN before a finger can open the app: only who knows it decides that. `then` runs after the right one, with how
