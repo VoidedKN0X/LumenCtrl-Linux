@@ -4,6 +4,14 @@ What changed in each release of LumenCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.LumenCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.17 (2026-12-27)
+
+With very large text the pages of LumenCtrl are no longer wider than the screen: buttons keep their whole words, the layouts of a collage scroll sideways like its shapes, the frame rates of a video go on a second line, and "Import" is readable again when you import from a camera.
+
+When the app locks while you are changing your PIN and a finger opens it again, the current PIN is asked first once more; before, a new PIN could be set without it. When you turn on "Unlock with fingerprint" and leave Settings before you touch the reader, the question for your finger ends; before, it went on, and a later touch still turned it on. The delete key of the PIN page has a name for screen readers.
+
+Checked on a PC with the phone's system: the pages at three text sizes in four languages, the lock while the PIN is being changed, and the fingerprint with a stand-in reader. Checked on a Fairphone 6: the update keeps your PIN; the old PIN, a wrong one, changing the PIN, and the lock page in large text. Not tried: a real finger, a screen reader.
+
 ## v1.0.16 (2026-12-26)
 
 Fingerprint:
