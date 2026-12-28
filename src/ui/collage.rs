@@ -218,7 +218,6 @@ pub fn open(app: &App, ids: Vec<String>) {
     sp.set_valign(gtk::Align::Center);
     pstack.add_named(&sp, Some("loading"));
     pstack.add_named(&preview, Some("preview"));
-    root.append(&pstack);
 
     let redraw: Rc<dyn Fn()> = {
         let (st, preview, pstack) = (st.clone(), preview.clone(), pstack.clone());
@@ -292,7 +291,10 @@ pub fn open(app: &App, ids: Vec<String>) {
         s2.radius.set(v);
         r2();
     }));
-    root.append(&controls);
+    let scroller = gtk::ScrolledWindow::builder().child(&controls).hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).build();
+    let picture = vbox(0);
+    picture.append(&pstack);
+    root.append(&crate::ui::beside::picture_and_controls(&picture, &scroller, 0, || {}));
 
     {
         let (st, a) = (st.clone(), app.clone());

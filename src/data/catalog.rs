@@ -959,6 +959,11 @@ impl EditHistory {
         self.pending_label = label.to_string();
     }
 
+    /// Whether a live change waits for `commit`.
+    pub fn is_live(&self) -> bool {
+        self.params != self.committed
+    }
+
     /// Makes the live change one step. True when something changed (the caller saves the edit).
     pub fn commit(&mut self) -> bool {
         if self.params == self.committed {

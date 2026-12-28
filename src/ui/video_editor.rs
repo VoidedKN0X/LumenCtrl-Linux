@@ -300,7 +300,8 @@ impl Ed {
         ov.add_overlay(&me.hint);
         ov.add_overlay(&me.play);
         ov.add_overlay(&me.busy);
-        root.append(&ov);
+        let picture = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        picture.append(&ov);
         canvas::setup_overlay(self);
         let w = self.weak();
         me.play.connect_clicked(move |_| {
@@ -318,11 +319,18 @@ impl Ed {
             }
         });
 
-        root.append(&canvas::timeline(self));
+        picture.append(&canvas::timeline(self));
 
-        me.panel.set_height_request(200);
         me.panel.set_vexpand(false);
-        root.append(&me.panel);
+        let w = self.weak();
+        root.append(&crate::ui::beside::picture_and_controls(&picture, &me.panel, 200, move || {
+            if let Some(ed) = w.up() {
+                let live = ed.0.hist.borrow().is_live();
+                if live {
+                    ed.commit();
+                }
+            }
+        }));
 
         // CtrlNavPill: Presets, Edit, Crop, Video.
         let bar = gtk::Box::new(gtk::Orientation::Horizontal, 0);

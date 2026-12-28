@@ -365,7 +365,8 @@ impl Editor {
         let area = image_area::Area::new(self);
         area.root.set_vexpand(true);
         area.root.set_margin_top(8);
-        root.append(&area.root);
+        let picture = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        picture.append(&area.root);
         me.area.replace(Some(area));
 
         // Keep or Discard for the shake egg's preview look.
@@ -396,12 +397,19 @@ impl Editor {
         }));
         me.shake_bar.set_child(Some(&outer));
         me.shake_bar.set_reveal_child(false);
-        root.append(&me.shake_bar);
+        picture.append(&me.shake_bar);
 
-        me.panel_host.set_height_request(262);
         me.panel_host.set_vexpand(false);
         me.panel_host.add_css_class("ed-panel");
-        root.append(&me.panel_host);
+        let w = self.downgrade();
+        root.append(&crate::ui::beside::picture_and_controls(&picture, &me.panel_host, 262, move || {
+            if let Some(ed) = w.upgrade() {
+                let live = ed.0.vm.borrow().hist.is_live();
+                if live {
+                    ed.commit();
+                }
+            }
+        }));
         root.append(&self.tool_bar());
 
         // The egg plays over everything and takes no input.
