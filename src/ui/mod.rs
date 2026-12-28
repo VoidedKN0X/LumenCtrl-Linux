@@ -14,6 +14,7 @@ pub mod unreadable;
 pub mod preview;
 pub mod settings;
 pub mod slideshow;
+pub mod toast_button;
 pub mod video_editor;
 pub mod window;
 pub mod blurbar;

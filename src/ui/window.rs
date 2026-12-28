@@ -111,12 +111,10 @@ impl Window {
     }
 
     pub fn toast_action(&self, t: &str, label: &str, on: impl Fn() + 'static) {
-        // Wraps like the plain message does; the button stays beside it.
-        let toast = adw::Toast::builder().button_label(label).timeout(5).build();
-        let text = gtk::Label::builder().label(t).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(24).xalign(0.0).build();
-        toast.set_custom_title(Some(&text));
+        let toast = adw::Toast::new("");
+        toast.set_timeout(5);
+        crate::ui::toast_button::set(&toast, t, label, on);
         self.lift_toasts();
-        toast.connect_button_clicked(move |_| on());
         self.0.toasts.add_toast(toast);
     }
 

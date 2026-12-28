@@ -608,7 +608,10 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         foot.set_xalign(0.5);
         col.append(&foot);
         col.add_css_class("lumen-pad");
-        stack.add_named(&col, Some("empty"));
+        // (Room for the floating bar under it. In a scroller: at large text the card is higher than what the header leaves,
+        // and the stack is as high as its highest page, so the bar was below the screen, with photos too.)
+        col.set_margin_bottom(72);
+        stack.add_named(&gtk::ScrolledWindow::builder().child(&col).hscrollbar_policy(gtk::PolicyType::Never).build(), Some("empty"));
         let none = mono(t("No photos match"));
         none.set_valign(gtk::Align::Start);
         none.set_margin_top(24);
@@ -680,6 +683,14 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     #[cfg(feature = "testhooks")]
     crate::ui::frametest::schedule(&main, "LUMENCTRL_TEST_FRAMES");
     let page = adw::NavigationPage::builder().title("LumenCtrl").tag("library").child(&overlay).build();
+    // Sideways the header alone was as high as the screen (at large text higher: the bar was below it), so the big
+    // title goes there; the search and the filters stay.
+    page.connect_realize(move |p| {
+        let titles = titles.clone();
+        if let Some(surface) = p.native().and_then(|n| n.surface()) {
+            surface.connect_layout(move |_, w, h| titles.set_visible(w < h || h > 600));
+        }
+    });
 
     // Escape (or Back) leaves the selection.
     {
@@ -738,8 +749,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         let watcher = crate::data::camera_import::CameraWatcher::new(move |plugged| {
             let on_camera_page = a.window().nav().visible_page().and_then(|p| p.tag()).as_deref() == Some("camera");
             if plugged && !on_camera_page && !crate::data::lock::is_locked() {
-                let a2 = a.clone();
-                a.window().toast_action(t("USB camera"), t("Open"), move || crate::ui::camera_import::open(&a2));
+                camera_there(&a);
             }
         });
         lib._watcher.replace(Some(watcher));
@@ -780,6 +790,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
                 "select" => a.select_all(),
                 "settings" => crate::ui::settings::open(&a),
                 "toast" => a.window().toast("A message that is long enough to wrap over two lines"),
+                "toast-camera" => camera_there(&a),
                 "toast-action" => a.window().toast_action("A camera with a rather long name was plugged in", "Open", || {}),
                 "camera" => crate::ui::camera_import::open(&a),
                 "slideshow" => crate::ui::slideshow::open(&a, ids),
@@ -925,6 +936,9 @@ fn update(lib: &Rc<Lib>, data: bool) {
     lib.title.set_label(album.as_ref().map(|a| a.name.as_str()).unwrap_or(t("Photos")));
     let (total, edited) = app.photo_count();
     lib.count.set_label(&if album.is_some() { f("{x} photos", &[("x", &photos.len())]) } else { f("{x} total · {y} edited", &[("x", &total), ("y", &edited)]) });
+    if !selecting && lib.sel_bar.get_visible() {
+        keep_place(lib);
+    }
     lib.header_box.set_visible(!selecting);
     lib.sel_header.set_visible(selecting);
     lib.sel_count.set_label(&sel.len().to_string());
@@ -988,20 +1002,19 @@ fn update(lib: &Rc<Lib>, data: bool) {
     let current: Vec<String> = (0..lib.model.n_items()).filter_map(|i| lib.model.string(i).map(|s| s.to_string())).collect();
     if data || ids != current {
         lib.shown.replace(photos.iter().map(|p| (p.id.clone(), p.clone())).collect());
-        if ids == current {
-            // Same photos in the same order (the scroll position stays): only their facts
-            // (rating, flag, thumbnail) may have changed.
-            for c in lib.cells.borrow().iter().filter_map(|w| w.upgrade()) {
-                let id = c.id.borrow().clone();
-                if let Some(p) = lib.shown.borrow().get(&id) {
-                    let key = thumb_key(p, app.thumb_version());
-                    let tex = lib.thumbs.get(&key, p).or_else(|| c.picture.paintable().and_downcast::<gtk::gdk::Texture>());
-                    c.show(p, key, tex, sel.contains(&id));
-                }
+        // Only what changed: a list filled anew starts at its top again.
+        for (at, gone, come) in changes(&current, &ids) {
+            let strs: Vec<&str> = ids[come].iter().map(|s| s.as_str()).collect();
+            lib.model.splice(at as u32, gone as u32, &strs);
+        }
+        // Of the photos that stay, the facts (rating, flag, thumbnail) may have changed.
+        for c in lib.cells.borrow().iter().filter_map(|w| w.upgrade()) {
+            let id = c.id.borrow().clone();
+            if let Some(p) = lib.shown.borrow().get(&id) {
+                let key = thumb_key(p, app.thumb_version());
+                let tex = lib.thumbs.get(&key, p).or_else(|| c.picture.paintable().and_downcast::<gtk::gdk::Texture>());
+                c.show(p, key, tex, sel.contains(&id));
             }
-        } else {
-            let strs: Vec<&str> = ids.iter().map(|s| s.as_str()).collect();
-            lib.model.splice(0, lib.model.n_items(), &strs);
         }
     } else {
         for c in lib.cells.borrow().iter().filter_map(|w| w.upgrade()) {
@@ -1018,6 +1031,50 @@ fn update(lib: &Rc<Lib>, data: bool) {
         "grid"
     };
     lib.stack.set_visible_child_name(page);
+}
+
+/// The selection ends: its buttons go away, and GTK gives their focus to the first photo, with the list back at its top.
+/// So a photo in view gets it, one that stays when the selected ones are being removed.
+fn keep_place(lib: &Rc<Lib>) {
+    let height = lib.stack.height() as f32;
+    let cells: Vec<Rc<Cell_>> = lib.cells.borrow().iter().filter_map(|w| w.upgrade()).collect();
+    let in_view = cells.iter().filter(|c| c.root.is_mapped() && c.root.compute_bounds(&lib.stack).is_some_and(|b| b.y() >= 0.0 && b.y() + b.height() <= height));
+    if let Some(c) = in_view.min_by_key(|c| c.ring.get_visible()) {
+        c.root.grab_focus();
+    }
+}
+
+/// A USB camera was connected: its page is one tap away.
+fn camera_there(app: &App) {
+    let a = app.clone();
+    app.window().toast_action(t("USB camera"), t("Open"), move || crate::ui::camera_import::open(&a));
+}
+
+/// What turns the `old` list into the `new` one, the last change first: where, how many go, which ones of `new` come.
+fn changes(old: &[String], new: &[String]) -> Vec<(usize, usize, std::ops::Range<usize>)> {
+    if old == new {
+        return vec![];
+    }
+    // Some were taken out and the rest is as it was: each run on its own, so that the photos in view stay in view.
+    let mut runs: Vec<(usize, usize, std::ops::Range<usize>)> = vec![];
+    let mut kept = 0;
+    for (i, id) in old.iter().enumerate() {
+        if new.get(kept) == Some(id) {
+            kept += 1;
+        } else if let Some(r) = runs.last_mut().filter(|r| r.0 + r.1 == i) {
+            r.1 += 1;
+        } else {
+            runs.push((i, 1, 0..0));
+        }
+    }
+    if kept == new.len() && runs.len() <= 100 {
+        runs.reverse();
+        return runs;
+    }
+    // Else the part between what is the same at the start and at the end.
+    let start = old.iter().zip(new).take_while(|(a, b)| a == b).count();
+    let end = old[start..].iter().rev().zip(new[start..].iter().rev()).take_while(|(a, b)| a == b).count();
+    vec![(start, old.len() - start - end, start..new.len() - end)]
 }
 
 /// CtrlChip: a pill toggle (not a radio group: the app state decides which one is on).
@@ -1249,6 +1306,21 @@ fn camera_returned(lib: &Rc<Lib>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_what_changed() {
+        let l = |s: &str| s.chars().map(|c| c.to_string()).collect::<Vec<_>>();
+        assert_eq!(changes(&l("abcdef"), &l("abcdef")), vec![]);
+        assert_eq!(changes(&l("abcdef"), &l("adf")), vec![(4, 1, 0..0), (1, 2, 0..0)]);
+        assert_eq!(changes(&l("bc"), &l("abc")), vec![(0, 0, 0..1)]);
+        for (a, b) in [("abcdef", "adf"), ("abcdef", "fedcba"), ("", "abc"), ("abc", ""), ("abc", "xbc"), ("abc", "abxc"), ("abcd", "acbd"), ("aab", "ab")] {
+            let (mut now, new) = (l(a), l(b));
+            for (at, gone, come) in changes(&now.clone(), &new) {
+                now.splice(at..at + gone, new[come].iter().cloned());
+            }
+            assert_eq!(now, new, "{a} -> {b}");
+        }
+    }
 
     #[test]
     fn finds_new_camera_files() {
