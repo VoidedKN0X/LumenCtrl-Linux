@@ -4,6 +4,10 @@ What changed in each release of LumenCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.LumenCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.18 (2026-12-28)
+
+**Fixed: the library stays where you are when you remove photos, and with the phone on its side you see photos and controls together.** Removing photos made the list jump back to the top each time. Sideways, a photo, a video or a collage now stands beside its controls, a turn of the screen keeps the slider you hold, and the big title makes room in the library. At twice the text size the bar with "Import", the camera and the settings was below the screen; it's there again. When you rate a photo so that it no longer fits the filter, only that photo goes from the grid. The message about a USB camera shows its button "Open" whole in large text. The app lock's PIN is kept more carefully: when the storage is full or the phone's keyring doesn't take a new PIN, LumenCtrl says so and your old PIN keeps working, and your PIN stays when the keyring service, gnome-keyring, is replaced by its successor oo7. A rare case in which the app wouldn't have opened is gone; it was found in another Ctrl app and never seen in LumenCtrl. Tested on a PC with the phone's system, with made-up photos: all of this, and 100 starts in a row. On a Fairphone 6: the update from 1.0.17 with a PIN, removing photos, and large text. Not tried: a real camera, a real finger, and turning the phone itself.
+
 ## v1.0.17 (2026-12-27)
 
 With very large text the pages of LumenCtrl are no longer wider than the screen: buttons keep their whole words, the layouts of a collage scroll sideways like its shapes, the frame rates of a video go on a second line, and "Import" is readable again when you import from a camera.
