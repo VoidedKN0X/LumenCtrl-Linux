@@ -62,5 +62,6 @@
 "LUTs: some may be missing from the list. Import them again.": "LUT's: er kunnen er ontbreken in de lijst. Importeer ze opnieuw.",
 "This couldn't be saved. Is this phone's storage full?": "Dit kon niet worden opgeslagen. Is de opslag van deze telefoon vol?",
 "Couldn't delete everything. Is this phone's storage full or read-only?": "Niet alles kon verwijderd worden. Is de opslag van deze telefoon vol of alleen-lezen?",
- "Touch the fingerprint sensor": "Raak de vingerafdruksensor aan"
+ "Touch the fingerprint sensor": "Raak de vingerafdruksensor aan",
+"It isn't clear whether the new PIN was saved. Enter it again. Until that works, either PIN may open the app.": "Het is niet duidelijk of de nieuwe pincode bewaard is. Voer ze opnieuw in. Tot dat lukt, kan elk van beide pincodes de app openen."
 }

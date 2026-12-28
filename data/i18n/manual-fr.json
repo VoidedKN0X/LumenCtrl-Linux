@@ -62,5 +62,6 @@
 "LUTs: some may be missing from the list. Import them again.": "LUT : certaines peuvent manquer dans la liste. Importez-les à nouveau.",
 "This couldn't be saved. Is this phone's storage full?": "Cela n'a pas pu être enregistré. Le stockage de ce téléphone est-il plein ?",
 "Couldn't delete everything. Is this phone's storage full or read-only?": "Tout n'a pas pu être supprimé. Le stockage de ce téléphone est-il plein ou en lecture seule ?",
- "Touch the fingerprint sensor": "Touchez le capteur d'empreintes"
+ "Touch the fingerprint sensor": "Touchez le capteur d'empreintes",
+"It isn't clear whether the new PIN was saved. Enter it again. Until that works, either PIN may open the app.": "Il n’est pas certain que le nouveau code PIN soit enregistré. Saisissez-le à nouveau. En attendant, l’un ou l’autre code peut ouvrir l’app."
 }
