@@ -4,6 +4,10 @@ What changed in each release of LumenCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.LumenCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.20 (2026-12-29)
+
+**Fixed: in the photo editor, a drag to the right with a finger moves what you are editing.** Until now a finger that moved to the right took the whole page along, back to the photos: you couldn't pull in the left side of a crop, drag a point of the curve to the right, or move a mask, a text or a zoomed picture that way. Now they follow the finger. A swipe that starts at the left edge of the screen still goes back, and so does a swipe over a picture that isn't zoomed and has nothing to move. Tested on a PC with the phone's system, a finger on its screen and made-up photos: both sides of the crop, the curve, a mask, a text, drawing, zooming with two fingers, and the swipe back, the crop, the curve and zooming also in very large text. On a Fairphone 6, with a pointer: the update from 1.0.19 with a PIN, the crop, the curve, and the edit kept. Not tried: a real finger on the phone.
+
 ## v1.0.19 (2026-12-29)
 
 **Fixed: holding a photo that is only half in sight selects it.** Until now a hold on a photo in the lowest or the top row could move the list and open the photo when you let go. What you type stays in sight with the phone on its side and the keyboard open, and so does the PIN page. A long album menu scrolls to its last line, so "New album…" can be reached with many albums. The export page fits again after a turn of the screen, and nothing breaks when the keyboard leaves only a narrow strip of the window. Tested on a PC with the phone's system, with made-up photos: all of this at normal and twice the text size, and 100 starts in a row. On a Fairphone 6: the update from 1.0.18 with a PIN, holding a half-visible photo in the old and the new version, a new album from the selection, and opening a photo. Not tried: a real finger, and turning the phone itself.
