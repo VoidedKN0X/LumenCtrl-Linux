@@ -227,7 +227,8 @@ pub fn sheet(parent: &impl IsA<gtk::Widget>, title: &str, content: &impl IsA<gtk
     // last line was hidden. Measured at the sheet's real width instead.
     {
         let (parent, content) = (parent.clone().upcast::<gtk::Widget>(), content.clone().upcast::<gtk::Widget>());
-        s.connect_map(move |s| {
+        // (Again when the phone is turned: the height it had upright is more than there is on its side.)
+        crate::ui::fit::when_sized(&s, move |s, _| {
             let (w, h) = (parent.width().min(480), parent.height());
             if w > 0 {
                 let need = content.measure(gtk::Orientation::Vertical, w).1;

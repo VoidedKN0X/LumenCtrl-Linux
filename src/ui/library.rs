@@ -340,7 +340,7 @@ pub fn menu_button(icon: &str, tooltip: &str, items: impl Fn() -> Vec<MenuItem> 
             });
             b.append(&btn);
         }
-        pop.set_child(Some(&b));
+        crate::ui::menus::fill(pop, &b);
     });
     mb
 }

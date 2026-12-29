@@ -65,14 +65,8 @@ pub fn sheet(ed: &Ed) {
     content.append(&row);
     // Wraps: in German this line alone was wider than the phone and pushed the sheet off the screen.
     content.append(&super::controls::mono_wrap(t("Rendered on this device · nothing is uploaded")));
-    // CtrlSheet: short enough to need no scrolling, so the dialog takes the content's height.
-    let tv = adw::ToolbarView::new();
-    let hb = adw::HeaderBar::new();
-    hb.set_title_widget(Some(&adw::WindowTitle::new(t("Export video"), "")));
-    tv.add_top_bar(&hb);
-    tv.set_content(Some(&content));
-    let d = adw::Dialog::builder().child(&tv).content_width(480).build();
-    d.present(Some(&ed.win()));
+    // (The app's own sheet: on its side in large text this one was higher than the screen, and its top was out of reach.)
+    let d = crate::ui::widgets::sheet(&ed.win(), t("Export video"), &content);
     for (share, b) in [(false, button(t("Save to gallery"), Some("folder-download-symbolic"), "accent", || {})), (true, button(t("Share"), Some("send-to-symbolic"), "", || {}))] {
         if !share {
             b.set_hexpand(true);

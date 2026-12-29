@@ -38,10 +38,11 @@ impl Window {
             .default_width(400)
             .default_height(800)
             .width_request(360)
-            .height_request(140)
+            .height_request(120)
             .build();
         crate::ui::cover::install(&win, &toasts);
         crate::ui::calm::dialogs(&win);
+        crate::ui::inview::pages(&win);
         win.connect_close_request(|_| {
             CURRENT.with(|c| c.replace(None));
             gtk::glib::Propagation::Proceed

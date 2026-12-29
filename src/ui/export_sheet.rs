@@ -21,15 +21,20 @@ use crate::ui::widgets::*;
 /// "Save to gallery" beside "Share". When their labels don't fit side by side on this screen
 /// (French), Share shows its icon alone, so "Save to gallery" isn't cut short. Measured once the
 /// sheet shows, when the buttons have their real style.
-fn action_row(app: &App, save: &gtk::Button, share: &gtk::Button) -> gtk::Box {
+fn action_row(save: &gtk::Button, share: &gtk::Button) -> gtk::Box {
     let row = hbox(8);
     row.append(save);
     row.append(share);
-    let (win, save, share) = (app.window().widget().clone(), save.clone(), share.clone());
-    row.connect_map(move |_| {
+    let (save, share, whole) = (save.clone(), share.clone(), share.child());
+    let short = std::cell::Cell::new(false);
+    crate::ui::fit::when_sized(&row, move |_, width| {
+        // (Measured with its words, which it gets back when the phone is turned on its side.)
+        if short.replace(false) {
+            share.set_child(whole.as_ref());
+        }
         let natural = |b: &gtk::Button| b.measure(gtk::Orientation::Horizontal, -1).1;
-        let room = win.width() - 40;
-        if room > 0 && natural(&save) + natural(&share) + 8 > room {
+        if natural(&save) + natural(&share) + 8 > width - 40 {
+            short.set(true);
             share.set_tooltip_text(Some(t("Share")));
             share.update_property(&[gtk::accessible::Property::Label(t("Share"))]);
             share.set_child(Some(&gtk::Image::from_icon_name("lumenctrl-share-symbolic")));
@@ -195,7 +200,7 @@ pub fn show(app: &App, ids: Vec<String>) {
     whole_words(&save, 0);
     let share = button(t("Share"), Some("lumenctrl-share-symbolic"), |_| {});
     share.add_css_class("pill");
-    content.append(&action_row(app, &save, &share));
+    content.append(&action_row(&save, &share));
     let foot = mono(t("Rendered on this device · nothing is uploaded"));
     content.append(&foot);
 
@@ -251,7 +256,7 @@ pub fn video_sheet(app: &App, title: &str, on: impl Fn(u32, bool) + 'static) {
     whole_words(&save, 0);
     let share = button(t("Share"), Some("lumenctrl-share-symbolic"), |_| {});
     share.add_css_class("pill");
-    content.append(&action_row(app, &save, &share));
+    content.append(&action_row(&save, &share));
     content.append(&mono(t("Rendered on this device · nothing is uploaded")));
     let d = sheet(app.window().widget(), title, &content);
     let on = Rc::new(on);

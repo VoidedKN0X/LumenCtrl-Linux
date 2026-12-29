@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 pub mod calm;
+pub mod inview;
 pub mod room;
 pub mod fit;
 pub mod app;
@@ -13,6 +14,7 @@ pub mod library;
 pub mod cover;
 pub mod in_front;
 pub mod lock;
+pub mod menus;
 pub mod unreadable;
 pub mod preview;
 pub mod settings;
