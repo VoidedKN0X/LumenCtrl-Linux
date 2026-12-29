@@ -43,10 +43,13 @@ mod imp {
                 let (a, b) = (picture.measure(o, -1), controls.measure(o, -1));
                 return (a.0.max(b.0), a.1.max(b.1), -1, -1);
             }
-            let (a, b) = (picture.measure(o, size), controls.measure(o, size));
+            // (Beside the picture the controls are as wide as below in allocate().)
+            let c = if size > WIDE { (size * 4 / 9).max(controls.measure(gtk::Orientation::Horizontal, -1).0) } else { size };
+            let (a, b) = (picture.measure(o, if size > WIDE { size - c } else { size }), controls.measure(o, c));
             let high = self.height.get();
-            // (The wanted height is no minimum: the window asks for the least height at its least width, also sideways.)
-            let min = if size < 0 || size > WIDE { a.0.max(b.0) } else { a.0 + b.0 };
+            // (The wanted height is no minimum: the window asks for the least height at its least width, also sideways. There the
+            // texts of the controls wrap to many lines, more than a phone on its side has, so only the picture's height is asked for.)
+            let min = if size > WIDE { a.0.max(b.0) } else { a.0 };
             (min, min.max(a.1 + b.1.max(high)), -1, -1)
         }
 
@@ -71,7 +74,7 @@ mod imp {
                 0 => natural,
                 h => h,
             };
-            let c = want.min(height - picture.measure(gtk::Orientation::Vertical, width).0).max(min);
+            let c = want.min(height - picture.measure(gtk::Orientation::Vertical, width).0).max(min).min(height);
             picture.allocate(width, height - c, -1, None);
             controls.allocate(width, c, -1, to(0, height - c));
         }

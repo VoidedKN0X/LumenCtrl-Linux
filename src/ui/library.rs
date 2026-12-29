@@ -458,8 +458,11 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     let albums = hbox(6);
     let scroll_row = |b: &gtk::Box| gtk::ScrolledWindow::builder().child(b).vscrollbar_policy(gtk::PolicyType::Never).hscrollbar_policy(gtk::PolicyType::External).propagate_natural_height(true).build();
     header_box.append(&search_row);
-    header_box.append(&scroll_row(&filters));
-    header_box.append(&scroll_row(&albums));
+    for chips in [&filters, &albums] {
+        let row = scroll_row(chips);
+        header_box.append(&row);
+        crate::ui::room::only_with(win.widget(), &row);
+    }
 
     // Selection header.
     let sel_header = hbox(14);
@@ -468,7 +471,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     let sel_count = gtk::Label::builder().xalign(0.0).css_classes(["lumen-title"]).build();
 
     // (A page that is not shown says nothing about how wide the shown one is.)
-    let stack = gtk::Stack::builder().vexpand(true).hhomogeneous(false).transition_type(gtk::StackTransitionType::None).build();
+    let stack = gtk::Stack::builder().vexpand(true).hhomogeneous(false).vhomogeneous(false).transition_type(gtk::StackTransitionType::None).build();
     let bar = floating_bar();
     let sel_bar = floating_bar();
     sel_bar.set_visible(false);
@@ -677,6 +680,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         blur.set_valign(gtk::Align::End);
         b.bind_property("visible", &blur, "visible").sync_create().build();
         overlay.add_overlay(&blur);
+        crate::ui::room::bar(win.widget(), &blur);
     }
     // LUMENCTRL_TEST_FRAMES=12 (test instances): after 12 s, scrolls the library for 4 s and prints
     // the frame times (with or without blur: CTRL_BLUR=0).
