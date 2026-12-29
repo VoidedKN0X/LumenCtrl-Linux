@@ -100,7 +100,7 @@ The models run on the phone's CPU; nothing is downloaded. LumenCtrl looks for th
 
 ## Privacy
 
-LumenCtrl has no server of its own and no analytics. It only talks to the servers and services you set up or that the app is for, and sends your data, sign-ins and keys nowhere else.
+LumenCtrl never goes online: it has no network code, no server of its own and no analytics. The links on the You page open in your browser, only when you tap them.
 
 ## Security
 
