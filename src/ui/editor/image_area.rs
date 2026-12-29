@@ -286,7 +286,18 @@ fn text_layer_at(p: &EditParams, m: &Mapping, pos: (f32, f32)) -> Option<String>
 
 // ------------------------------------------------------------------------------------ gestures
 
+/// Whether a drag that starts here is for the picture. At the left side of the screen it's "back", but not on a handle.
+fn moves_something(ed: &Editor, pos: (f32, f32)) -> bool {
+    let tool = ed.st().tool;
+    if tool == Tool::Crop && mapping(ed).is_some_and(|m| geom::crop_handle_at(&m, &ed.params().crop, pos, 36.0).is_some()) {
+        return true;
+    }
+    pos.0 >= 24.0 && (!zoomable(&ed.st()) || ed.preview().zoom_pan().0 > 1.0)
+}
+
 fn gestures(ed: &Editor, draw: &gtk::DrawingArea) {
+    let w = ed.downgrade();
+    super::keeps_page::keep(draw, move |x, y| w.upgrade().is_some_and(|ed| moves_something(&ed, (x, y))));
     let drag_state: Rc<RefCell<Drag>> = Rc::default();
 
     let click = gtk::GestureClick::new();

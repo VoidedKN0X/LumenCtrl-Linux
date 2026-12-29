@@ -144,13 +144,15 @@ fn gestures(ed: &Editor, area: &gtk::DrawingArea, ch: usize) {
             }
         });
     }
-    area.add_controller(click);
+    area.add_controller(click.clone());
 
     let drag = gtk::GestureDrag::new();
     let start = Rc::new(Cell::new((0f64, 0f64)));
     {
         let (start, moved, dragging) = (start.clone(), moved.clone(), dragging.clone());
-        drag.connect_drag_begin(move |_, x, y| {
+        drag.connect_drag_begin(move |g, x, y| {
+            // By finger the panel's scrolling or the page's "back" takes a drag otherwise, before it gets here.
+            g.set_state(gtk::EventSequenceState::Claimed);
             start.set((x, y));
             moved.set(false);
             dragging.set(-1);
@@ -225,7 +227,9 @@ fn gestures(ed: &Editor, area: &gtk::DrawingArea, ch: usize) {
             glib::idle_add_local_once(move || m.set(false));
         });
     }
-    area.add_controller(drag);
+    area.add_controller(drag.clone());
+    // (A tap stays a tap.)
+    click.group_with(&drag);
 }
 
 fn draw(ed: &Editor, a: &gtk::DrawingArea, cr: &gtk::cairo::Context, w: f64, h: f64, ch: usize) {

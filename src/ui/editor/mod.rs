@@ -17,6 +17,7 @@ mod edit_panel;
 pub mod geom;
 mod heal;
 mod image_area;
+mod keeps_page;
 mod layers;
 mod masks;
 mod presets;
