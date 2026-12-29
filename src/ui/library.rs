@@ -559,6 +559,9 @@ pub fn page(win: &Window) -> adw::NavigationPage {
             attach_gestures(&lib, &cell);
             li.set_child(Some(&cell.root));
             li.set_activatable(false);
+            // (Else a press takes the focus and brings a photo that is half in sight wholly into it, and that move ends the long press.
+            // The photo gets the focus when the press has counted: attach_gestures.)
+            li.set_selectable(false);
             unsafe { cell.root.set_data("cell", cell.clone()) };
             lib.cells.borrow_mut().retain(|w| w.strong_count() > 0);
             lib.cells.borrow_mut().push(Rc::downgrade(&cell));
@@ -883,6 +886,7 @@ fn attach_gestures(lib: &Rc<Lib>, cell: &Rc<Cell_>) {
             long.set(true);
             g.set_state(gtk::EventSequenceState::Claimed);
             lib.app.toggle_select(&cell.id.borrow());
+            cell.root.grab_focus();
         });
     }
     cell.root.add_controller(lp);
@@ -896,6 +900,7 @@ fn attach_gestures(lib: &Rc<Lib>, cell: &Rc<Cell_>) {
             if long.get() || n != 1 {
                 return;
             }
+            cell.root.grab_focus();
             let id = cell.id.borrow().clone();
             if g.current_button() == 3 || lib.app.selecting() {
                 lib.app.toggle_select(&id);
