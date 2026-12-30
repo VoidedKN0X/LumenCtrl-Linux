@@ -121,7 +121,7 @@ impl Tonal {
 
 /// The four accents (ui/ctrl/CtrlTheme.kt ACCENTS): English name, dark fill, light fill, light on-fill, light text.
 pub const ACCENTS: [(&str, &str, &str, &str, &str); 4] = [
-    ("Lavender", "#34D399", "#34D399", "#000000", "#0B7A5C"),
+    ("Mint", "#34D399", "#34D399", "#000000", "#0B7A5C"),
     ("Ember", "#FF6A2B", "#FF6A2B", "#000000", "#B8400F"),
     ("Sky", "#5CC8FF", "#5CC8FF", "#000000", "#0A6E9E"),
     ("Chalk", "#F4F5F7", "#111216", "#F3F4F7", "#111216"),

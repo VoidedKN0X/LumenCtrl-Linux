@@ -870,6 +870,42 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         steps.push(("search", Rc::new(move || a.set_query(if n2.get() % 2 == 0 { "synth" } else { "" }))));
         let a = app.clone();
         steps.push(("search-clear", Rc::new(move || a.set_query(""))));
+        // The camera's page, both editors in every tool, and the sheet for several videos.
+        for (name, open) in [("camera", false), ("camera-open", true)] {
+            let a = app.clone();
+            steps.push((name, Rc::new(move || {
+                if open {
+                    unsafe { std::env::set_var("LUMENCTRL_TEST_CAMERA_OPEN", "1") };
+                }
+                crate::ui::camera_import::open(&a);
+                unsafe { std::env::remove_var("LUMENCTRL_TEST_CAMERA_OPEN") };
+            })));
+        }
+        {
+            use crate::model::params::Group;
+            use crate::ui::editor::{LayerMode, Tool, walk};
+            let mut tools: Vec<(&'static str, Tool, Group, LayerMode)> = vec![
+                ("photo-presets", Tool::Presets, Group::Light, LayerMode::Text),
+                ("photo-masks", Tool::Masks, Group::Light, LayerMode::Text),
+                ("photo-heal", Tool::Heal, Group::Light, LayerMode::Text),
+                ("photo-remove", Tool::Heal, Group::Light, LayerMode::Draw),
+                ("photo-layers", Tool::Layers, Group::Light, LayerMode::Text),
+                ("photo-draw", Tool::Layers, Group::Light, LayerMode::Draw),
+                ("photo-crop", Tool::Crop, Group::Light, LayerMode::Text),
+            ];
+            let groups = ["photo-light", "photo-curve", "photo-color", "photo-mixer", "photo-grading", "photo-effects", "photo-detail", "photo-optics", "photo-blur", "photo-geometry"];
+            tools.extend(groups.into_iter().zip(Group::ALL).map(|(n, g)| (n, Tool::Edit, g, LayerMode::Text)));
+            for (name, tool, group, mode) in tools {
+                let a = app.clone();
+                steps.push((name, Rc::new(move || walk(&a, tool, group, mode))));
+            }
+        }
+        for (i, name) in ["video-presets", "video-edit", "video-crop", "video-cut"].into_iter().enumerate() {
+            let a = app.clone();
+            steps.push((name, Rc::new(move || crate::ui::video_editor::walk(&a, i))));
+        }
+        let a = app.clone();
+        steps.push(("reel", Rc::new(move || crate::ui::export_sheet::reel_sheet(&a, a.photos().into_iter().filter(|p| p.is_video()).map(|p| p.id).collect()))));
         crate::ui::soak::start(app.window().widget(), "LUMENCTRL_TEST_SOAK", "LUMENCTRL_TEST_FONT", steps);
     }
     page

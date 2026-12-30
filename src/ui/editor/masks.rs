@@ -116,7 +116,7 @@ pub fn build(ed: &Editor) -> Panel {
         title.set_xalign(0.0);
         b.append(&title);
         b.append(&controls::muted(t(
-            "Select a subject, sky, background or people parts with on-device AI, or add a gradient, luminance or color range. Each mask has its own exposure, color and detail sliders.",
+            "Select a subject, sky, background or people parts with on-device AI, or add a gradient, luminance or colour range. Each mask has its own exposure, colour and detail sliders.",
         )));
         root.append(&b);
         return panel;
@@ -127,7 +127,7 @@ pub fn build(ed: &Editor) -> Panel {
     root.append(&scroll);
     panel.scroll = Some(scroll);
 
-    let row = controls::hbox(6);
+    let row = controls::wrap_row(6);
     let w = ed.downgrade();
     row.append(&controls::chip(t("Invert"), sel.invert, Some("lumenctrl-invert-symbolic"), None, move || {
         if let Some(ed) = w.upgrade() {

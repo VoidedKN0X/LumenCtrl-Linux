@@ -34,7 +34,7 @@ impl Group {
         match self {
             Group::Light => "Light",
             Group::Curve => "Curve",
-            Group::Color => "Color",
+            Group::Color => "Colour",
             Group::Mixer => "Mixer",
             Group::Grading => "Grading",
             Group::Effects => "Effects",
@@ -178,7 +178,7 @@ params! {
     SharpenMasking, "sharpenMasking", "Masking", Detail, "Sharpening", 0.0, 1.0, 0.0, Percent, true;
     NoiseLum, "noiseLum", "Luminance", Detail, "Noise reduction", 0.0, 1.0, 0.0, Percent, true;
     NoiseDetail, "noiseDetail", "Detail", Detail, "Noise reduction", 0.0, 1.0, 0.5, Percent, true;
-    NoiseColor, "noiseColor", "Color", Detail, "Noise reduction", 0.0, 1.0, 0.0, Percent, true;
+    NoiseColor, "noiseColor", "Colour", Detail, "Noise reduction", 0.0, 1.0, 0.0, Percent, true;
     Distortion, "distortion", "Distortion", Optics, "Lens corrections", -1.0, 1.0, 0.0, Signed, true;
     LensVignette, "lensVignette", "Vignetting", Optics, "Lens corrections", -1.0, 1.0, 0.0, Signed, true;
     Chromatic, "chromatic", "Chromatic aberration", Optics, "Fringing", -1.0, 1.0, 0.0, Signed, true;
@@ -384,7 +384,7 @@ impl MaskType {
             MaskType::Linear => "Linear",
             MaskType::Radial => "Radial",
             MaskType::Luma => "Luminance",
-            MaskType::Color => "Color",
+            MaskType::Color => "Colour",
             MaskType::Ai => "AI",
         }
     }

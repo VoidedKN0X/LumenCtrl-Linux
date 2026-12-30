@@ -220,6 +220,44 @@ fn open_editor(app: &App, photo: Photo) -> Editor {
     ed
 }
 
+/// A step of the walk through the pages (LUMENCTRL_TEST_SOAK): the first photo in tool `tool` (for Edit: in `group`),
+/// with a mask, a spot and a text layer in it.
+#[cfg(feature = "testhooks")]
+pub fn walk(app: &App, tool: Tool, group: Group, layer_mode: LayerMode) {
+    let Some(photo) = app.photos().into_iter().find(|p| !p.is_video()) else { return };
+    let ed = open_editor(app, photo);
+    ed.set_st(|s| {
+        s.group = group;
+        s.layer_mode = layer_mode;
+        s.tool = tool;
+    });
+    let w = ed.downgrade();
+    gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(700), move || {
+        let Some(ed) = w.upgrade() else { return };
+        match tool {
+            Tool::Masks => {
+                let i = if ed.params().masks.is_empty() { ed.add_mask(crate::model::params::MaskType::Radial) } else { 0 };
+                ed.set_st(|s| s.selected_mask = i);
+            }
+            // (Remove an object, with something brushed over.)
+            Tool::Heal if layer_mode == LayerMode::Draw => ed.set_st(|s| {
+                s.heal_mode = HealMode::Remove;
+                s.remove_strokes = vec![vec![0.3, 0.85, 0.45, 0.85]];
+            }),
+            Tool::Heal => ed.add_spot(0.4, 0.4, 0.05),
+            Tool::Layers if layer_mode == LayerMode::Text => {
+                ed.set_st_quiet(|s| s.selected_layer = Some("walk".into()));
+                ed.edit("walk", |e| {
+                    let mut n = e.clone();
+                    n.layers = vec![crate::model::overlay::Overlay::new_text("walk".into(), "A text of an ordinary length".into())];
+                    n
+                });
+            }
+            _ => {}
+        }
+    });
+}
+
 /// For checking the editor on a device: LUMENCTRL_PAGE=editor LUMENCTRL_OPEN=<library id> opens
 /// that photo once the library shows. Returns whether it opened something.
 pub fn open_from_env(app: &App) -> bool {

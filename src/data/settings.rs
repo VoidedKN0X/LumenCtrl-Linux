@@ -176,7 +176,7 @@ impl Default for ExportOptions {
 }
 
 /// The accent names (ui/ctrl/CtrlTheme.kt ACCENTS), by index.
-pub const ACCENTS: [&str; 4] = ["Lavender", "Ember", "Sky", "Chalk"];
+pub const ACCENTS: [&str; 4] = ["Mint", "Ember", "Sky", "Chalk"];
 
 pub fn accent_name(i: usize) -> String {
     ACCENTS.get(i).map(|n| t(n).to_string()).unwrap_or_else(|| "?".into())
@@ -385,7 +385,7 @@ impl Settings {
         };
         add("Hide in screenshots", on_off(self.hide_in_screenshots), on_off(i.hide_in_screenshots));
         add("Hide in recent apps", on_off(self.hide_in_recents), on_off(i.hide_in_recents));
-        add("Accent color", accent_name(self.accent), accent_name(i.accent));
+        add("Accent colour", accent_name(self.accent), accent_name(i.accent));
         let (e, n) = (&self.export, &i.export);
         add("Format", e.format.label().into(), n.format.label().into());
         add("Quality", e.quality.to_string(), n.quality.to_string());
@@ -530,8 +530,8 @@ mod tests {
         assert_eq!(st.export.metadata, MetadataMode::NoLocation);
         let ch = s.changes_from(&raw);
         let labels: Vec<&str> = ch.iter().map(|c| c.label.as_str()).collect();
-        assert_eq!(labels, ["Hide in recent apps", "Accent color", "Quality"]);
-        assert_eq!(ch[1], Change { label: "Accent color".into(), from: "Lavender".into(), to: "Ember".into() });
+        assert_eq!(labels, ["Hide in recent apps", "Accent colour", "Quality"]);
+        assert_eq!(ch[1], Change { label: "Accent colour".into(), from: "Mint".into(), to: "Ember".into() });
         s.apply(&raw);
         let r = Settings::load_from(&p);
         assert!(r.hide_in_screenshots && r.hide_in_recents);

@@ -129,7 +129,7 @@ impl AacEncoder {
         let caps = gst::Caps::builder("audio/x-raw").field("format", "S16LE").field("rate", RATE as i32).field("channels", CHANNELS as i32).field("layout", "interleaved").build();
         let src = gst_app::AppSrc::builder().caps(&caps).format(gst::Format::Time).max_bytes(1 << 20).block(true).build();
         let conv = make("audioconvert")?;
-        let enc = make_first(&AAC_ENCODERS)?;
+        let enc = make_first(&AAC_ENCODERS).map_err(|_| crate::needs::package(crate::i18n::t("The sound of a saved video"), "gst-plugins-bad"))?;
         super::set_opt(&enc, "bitrate", &AAC_BITRATE.to_string());
         let raw = gst::Caps::builder("audio/mpeg").field("mpegversion", 4).field("stream-format", "raw").build();
         let filter = gst::ElementFactory::make("capsfilter").property("caps", &raw).build().map_err(|e| e.to_string())?;

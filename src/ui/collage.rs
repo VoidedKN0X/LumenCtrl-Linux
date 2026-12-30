@@ -192,21 +192,26 @@ pub fn open(app: &App, ids: Vec<String>) {
     let head = hbox(12);
     head.add_css_class("lumen-header");
     let win = app.window();
-    head.append(&icon_button("go-previous-symbolic", t("Back to library"), move || win.pop()));
+    // (Large text: "Save" stands below, where the two together were wider than the screen.)
+    let lead = hbox(12);
+    lead.append(&icon_button("go-previous-symbolic", t("Back to library"), move || win.pop()));
     let titles = vbox(2);
     titles.set_hexpand(true);
     titles.append(&mono(t("Collage")));
     let how_many = gtk::Label::builder().label(f("{x} photos", &[("x", &ids.len())])).xalign(0.0).css_classes(["lumen-title"]).build();
-    crate::ui::fit::number(&how_many, 270);
+    crate::ui::fit::number(&how_many, 130);
     titles.append(&how_many);
-    head.append(&titles);
+    lead.append(&titles);
+    head.append(&lead);
     let save = button(t("Save"), Some("folder-download-symbolic"), |_| {});
     save.add_css_class("suggested-action");
     save.add_css_class("pill");
-    whole_words(&save, 295);
+    whole_words(&save, 130);
+    save.set_halign(gtk::Align::End);
     save.set_valign(gtk::Align::Center);
     save.set_sensitive(false);
     head.append(&save);
+    crate::ui::fit::row(&head);
     root.append(&head);
 
     let preview = gtk::Picture::builder().content_fit(gtk::ContentFit::Contain).can_shrink(true).vexpand(true).hexpand(true).build();

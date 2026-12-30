@@ -134,6 +134,11 @@ pub fn button(text: &str, icon: Option<&str>, accent: bool, ghost: bool, on: imp
     b
 }
 
+/// A row of buttons or chips that goes on in the next line when the text is large (it was wider than the screen).
+pub fn wrap_row(gap: i32) -> adw::WrapBox {
+    adw::WrapBox::builder().child_spacing(gap).line_spacing(gap).build()
+}
+
 /// A labelled slider (LabeledSlider + CtrlSlider). `on_change` runs while dragging, `on_done`
 /// when the finger lifts (or shortly after a keyboard / wheel change), `on_reset` on a
 /// double-tap of the label row.
@@ -269,7 +274,7 @@ pub fn swatches(selected: u32, on_pick: impl Fn(u32) + 'static) -> gtk::Scrolled
         if col == selected {
             b.add_css_class("on");
         }
-        b.set_tooltip_text(Some(&crate::i18n::f("Color {x}", &[("x", &format!("#{:06X}", col & 0xFFFFFF))])));
+        b.set_tooltip_text(Some(&crate::i18n::f("Colour {x}", &[("x", &format!("#{:06X}", col & 0xFFFFFF))])));
         let dot = gtk::DrawingArea::new();
         dot.set_content_width(24);
         dot.set_content_height(24);

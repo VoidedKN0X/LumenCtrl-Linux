@@ -10,9 +10,9 @@
 //!   coding or 12-bit). EXIF orientation applied here.
 //! - PNG: in-process with the png crate (8 and 16 bit, palette, gray, alpha). eXIf orientation applied.
 //! - Everything else through GTK's own loaders (gdk::Texture::from_bytes, which uses glycin / gdk-pixbuf
-//!   on the phone and the host): WebP, HEIC/HEIF, AVIF, JPEG XL, TIFF, GIF (first frame), BMP, and others
-//!   the system has a loader for (SVG, ICO, TGA, QOI, …). HEIF/AVIF/JPEG XL carry their rotation in the
-//!   container/codestream, which the loaders apply; WebP/TIFF EXIF orientation is applied here unless the
+//!   on the phone and the host): WebP, HEIC/HEIF, AVIF, TIFF, GIF (first frame), BMP and ICO. Never
+//!   JPEG XL or a drawing (jpegxl.rs). HEIF/AVIF carry their rotation in the container, which the loaders
+//!   apply; WebP/TIFF EXIF orientation is applied here unless the
 //!   loader already did (detected from the decoded size).
 //! - Camera raw (DNG, CR2, NEF, ARW, ORF, RW2, PEF, SRW, RAF): GTK when a loader takes it, otherwise the
 //!   largest JPEG preview the camera embedded (usually full size), oriented per the file's EXIF.
@@ -115,6 +115,9 @@ pub fn decode(path: &Path, max_dim: u32) -> Result<Rgba, String> {
 /// [`decode`] for a file already in memory.
 pub fn decode_bytes(b: &[u8], max_dim: u32) -> Result<Rgba, String> {
     let max_dim = max_dim.max(1);
+    if crate::jpegxl::jpeg_xl(b) {
+        return Err(t("JPEG XL pictures can't be shown").into());
+    }
     let p = probe_bytes(b);
     if let Some(p) = p {
         if p.stored_w as u64 * p.stored_h as u64 > MAX_PIXELS {
@@ -122,6 +125,12 @@ pub fn decode_bytes(b: &[u8], max_dim: u32) -> Result<Rgba, String> {
         }
     }
     let fail = || if p.is_none() { t("Unsupported image format").to_string() } else { t("Could not decode image").to_string() };
+    // (A kind of picture that is read by a package of its own, which may not be there.)
+    let missing = match p.map(|p| p.format) {
+        Some(Format::Heif) => crate::needs::loader("HEIC").map(|k| ("HEIC", k)),
+        Some(Format::Avif) => crate::needs::loader("AVIF").map(|k| ("AVIF", k)),
+        _ => None,
+    };
     let own = match p.map(|p| p.format) {
         Some(Format::Jpeg) => decode_jpeg(b, max_dim).ok(),
         Some(Format::Png) => decode_png(b, max_dim).ok(),
@@ -155,7 +164,7 @@ pub fn decode_bytes(b: &[u8], max_dim: u32) -> Result<Rgba, String> {
                 return Err(t("Unsupported image format").into());
             }
             let _ = e;
-            Err(fail())
+            Err(missing.map_or_else(fail, |(name, k)| crate::needs::package(name, k)))
         }
     }
 }
@@ -194,6 +203,9 @@ fn gdk_decode(b: &[u8], max_dim: u32) -> Result<(Rgba, u32, u32), String> {
 
 /// A GDK texture from encoded bytes (thread-safe: GTK documents loading off the main thread).
 pub fn gdk_texture(b: &[u8]) -> Result<gtk::gdk::Texture, String> {
+    if !crate::jpegxl::opens(b) {
+        return Err("not for a reader".into());
+    }
     let bytes = gtk::glib::Bytes::from(b);
     gtk::gdk::Texture::from_bytes(&bytes).map_err(|e| e.to_string())
 }
@@ -736,6 +748,19 @@ mod tests {
                 Err(e) => eprintln!("WebP via GTK not available here: {e}"),
             }
         }
+    }
+
+    #[test]
+    fn jpeg_xl_never_reaches_the_systems_reader() {
+        for head in [&[0xFFu8, 0x0A][..], b"\0\0\0\x0cJXL \r\n\x87\n"] {
+            let mut b = head.to_vec();
+            b.resize(4000, 0x5A);
+            assert_eq!(gdk_texture(&b).unwrap_err(), "not for a reader");
+            assert_eq!(decode_bytes(&b, 1000).unwrap_err(), t("JPEG XL pictures can't be shown"));
+        }
+        // Nor a drawing, which can be made so that its reader is never done.
+        let b = b"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"9\" height=\"9\"/>";
+        assert!(gdk_texture(b).is_err() && decode_bytes(b, 1000).is_err());
     }
 
     #[test]

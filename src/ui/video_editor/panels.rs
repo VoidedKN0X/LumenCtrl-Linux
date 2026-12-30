@@ -196,14 +196,16 @@ fn preset_panel(ed: &Ed) -> gtk::Box {
         let selected = p.preset.as_deref() == Some(u.key().as_str());
         let w = ed.weak();
         let name = u.name.clone();
-        fl.append(&chip(&name, selected, None, None, move || {
+        let b = chip(&name, selected, None, None, move || {
             if let Some(e) = w.up() {
                 e.edit(&f("Preset {x}", &[("x", &u.name)]), |q| u.apply_to(q, 1.0));
             }
-        }));
+        });
+        crate::ui::fit::button(&b);
+        fl.append(&b);
     }
     let w = ed.weak();
-    fl.append(&chip(t("Save current look"), false, Some("list-add-symbolic"), None, move || {
+    let save = chip(t("Save current look"), false, Some("list-add-symbolic"), None, move || {
         let Some(e) = w.up() else { return };
         let w = e.weak();
         text_dialog(&e, t("Save as preset"), "", t("Save"), move |name| {
@@ -211,7 +213,9 @@ fn preset_panel(ed: &Ed) -> gtk::Box {
                 save_user_preset(&e, &name);
             }
         });
-    }));
+    });
+    crate::ui::fit::button(&save);
+    fl.append(&save);
     col.append(&fl);
     if users.is_empty() {
         let h = mono_wrap(t("Saves this photo's sliders, curves and LUT as a preset you can use on other photos. Crop, masks and spots stay with the photo."));
@@ -220,7 +224,7 @@ fn preset_panel(ed: &Ed) -> gtk::Box {
         col.append(&h);
     }
     if let Some(m) = mine {
-        let r = row(8);
+        let r = flow();
         r.set_margin_top(10);
         let (w, id, name) = (ed.weak(), m.id.clone(), m.name.clone());
         r.append(&button(t("Rename"), None, "ghost", move || {
@@ -381,7 +385,7 @@ fn lut_tools(ed: &Ed) -> gtk::Box {
         }));
         col.append(&r);
     } else if luts.is_empty() {
-        let h = mono_wrap(t("Import a 3D LUT (.cube file) from a color-grading app or LUT pack to use its look here."));
+        let h = mono_wrap(t("Import a 3D LUT (.cube file) from a colour-grading app or LUT pack to use its look here."));
         h.set_margin_start(4);
         col.append(&h);
     }
@@ -924,14 +928,17 @@ fn video_panel(ed: &Ed) -> gtk::Box {
     m.set_valign(gtk::Align::Center);
     r.append(&m);
     let w = ed.weak();
-    r.append(&button(t("Reset trim"), None, "ghost", move || {
+    let reset = button(t("Reset trim"), None, "ghost", move || {
         if let Some(e) = w.up() {
             video_edit(&e, t("Reset trim"), |v| {
                 v.trim_start_ms = 0;
                 v.trim_end_ms = -1;
             });
         }
-    }));
+    });
+    crate::ui::fit::button(&reset);
+    r.append(&reset);
+    crate::ui::fit::row(&r);
     col.append(&r);
     // The trim label follows the handles while they are dragged.
     let (w, m2) = (ed.weak(), m.clone());
@@ -972,7 +979,7 @@ fn video_panel(ed: &Ed) -> gtk::Box {
         col.append(&mono(t("No audio track")));
     }
 
-    let r = row(6);
+    let r = flow();
     let l = mono(t("Speed"));
     l.set_margin_end(6);
     l.set_valign(gtk::Align::Center);

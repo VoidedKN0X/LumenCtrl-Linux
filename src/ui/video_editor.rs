@@ -82,6 +82,16 @@ pub fn open(app: &App, id: &str) {
     ed.start();
 }
 
+/// A step of the walk through the pages (LUMENCTRL_TEST_SOAK): the first video in tool number `tool`.
+#[cfg(feature = "testhooks")]
+pub fn walk(app: &App, tool: usize) {
+    let Some(v) = app.photos().into_iter().find(|p| p.is_video()) else { return };
+    open(app, &v.id);
+    if let Some(ed) = OPEN.with(|o| o.borrow().clone()) {
+        ed.set_tool(tool);
+    }
+}
+
 /// The editor's shared state; cheap to clone. Signal handlers hold a [`WeakEd`].
 #[derive(Clone)]
 pub(super) struct Ed(Rc<Inner>);
@@ -146,7 +156,7 @@ pub(super) struct Inner {
 impl Ed {
     fn new(app: &App, photo: Photo, params: EditParams, versions: Vec<Version>) -> Ed {
         let preview = Preview::new();
-        let title = gtk::Label::builder().wrap(true).justify(gtk::Justification::Center).build();
+        let title = gtk::Label::builder().wrap(true).natural_wrap_mode(gtk::NaturalWrapMode::None).justify(gtk::Justification::Center).build();
         title.add_css_class("vid-mono");
         let undo = gtk::Button::from_icon_name("edit-undo-symbolic");
         undo.set_tooltip_text(Some(t("Undo")));
@@ -270,6 +280,21 @@ impl Ed {
         actions.append(&me.redo);
         actions.append(&export);
         hb.pack_end(&actions);
+        // Round beside a title of two lines (large text) too, the back button as well, which the bar makes itself.
+        hb.connect_map(|hb| {
+            fn round(w: &gtk::Widget) {
+                if w.is::<gtk::Button>() {
+                    w.set_valign(gtk::Align::Center);
+                    return;
+                }
+                let mut c = w.first_child();
+                while let Some(x) = c {
+                    round(&x);
+                    c = x.next_sibling();
+                }
+            }
+            round(hb.upcast_ref());
+        });
         root.append(&hb);
         let w = self.weak();
         me.undo.connect_clicked(move |_| {
@@ -351,7 +376,8 @@ impl Ed {
             let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
             row.set_halign(gtk::Align::Center);
             row.append(&gtk::Image::from_icon_name(icon));
-            let l = gtk::Label::new(Some(label));
+            // (Large text: a long name ends in "…" instead of pushing the last tabs off the screen; all of it in the tooltip.)
+            let l = gtk::Label::builder().label(label).ellipsize(gtk::pango::EllipsizeMode::End).build();
             row.append(&l);
             b.set_child(Some(&row));
             let w = self.weak();

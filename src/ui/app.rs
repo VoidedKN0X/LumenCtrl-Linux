@@ -60,8 +60,8 @@ impl Progress {
 /// camera scan (the catalog sniffs the content anyway).
 pub fn is_media_name(name: &str) -> bool {
     let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
-    const EXT: [&str; 22] = [
-        "jpg", "jpeg", "png", "webp", "heic", "heif", "hif", "avif", "jxl", "tif", "tiff", "gif", "bmp", "dng", "mp4", "mov", "m4v", "3gp", "webm", "mkv", "avi", "mts",
+    const EXT: [&str; 21] = [
+        "jpg", "jpeg", "png", "webp", "heic", "heif", "hif", "avif", "tif", "tiff", "gif", "bmp", "dng", "mp4", "mov", "m4v", "3gp", "webm", "mkv", "avi", "mts",
     ];
     EXT.contains(&ext.as_str())
 }
@@ -454,12 +454,17 @@ impl App {
                 if let Some(a) = album {
                     cat.add_to_album(&ids, &a);
                 }
-                ids.len()
+                (ids.len(), if ids.len() < n { Catalog::why_not(&files) } else { None })
             },
-            move |done| {
+            move |(done, why)| {
                 me.busy(None);
                 me.refresh();
-                me.toast(&if done == n { f("Imported {x} photo(s)", &[("x", &done)]) } else { f("Imported {x} of {y}", &[("x", &done), ("y", &n)]) });
+                me.toast(&if done == n {
+                    f("Imported {x} photo(s)", &[("x", &done)])
+                } else {
+                    let some = f("Imported {x} of {y}", &[("x", &done), ("y", &n)]);
+                    why.map_or(some.clone(), |w| format!("{some}. {w}"))
+                });
             },
         );
     }
@@ -475,9 +480,10 @@ impl App {
             move || {
                 let first = cat.import(&files[..1]).into_iter().next().map(|id| cat.photo(&id));
                 cat.import(&files[1..]);
-                first
+                let why = if first.is_none() { Catalog::why_not(&files[..1]) } else { None };
+                (first, why)
             },
-            move |photo| {
+            move |(photo, why)| {
                 me.busy(None);
                 me.refresh();
                 match photo {
@@ -485,7 +491,7 @@ impl App {
                         me.clear_selection();
                         me.open(&p);
                     }
-                    None => me.toast(t("Couldn't open this file for editing")),
+                    None => me.toast(why.as_deref().unwrap_or(t("Couldn't open this file for editing"))),
                 }
             },
         );

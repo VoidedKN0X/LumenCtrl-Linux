@@ -99,20 +99,21 @@ pub fn show(app: &App, ids: Vec<String>) {
     content.add_css_class("lumen-sheet");
 
     let heif_note = mono(t("HEIC and AVIF are saved without metadata: no camera details, date, location or edit record"));
-    let avif_note = mono(t("AVIF needs an AV1 encoder, which this phone doesn't have"));
+    let missing = crate::needs::save_formats();
+    let none_missing = missing.is_empty();
+    let needs_note = crate::ui::widgets::label(&missing.join("\n"), &["dim-label", "caption"]);
     let quality_box = vbox(4);
     let meta_box = vbox(6);
     let record_row = adw::SwitchRow::builder().title(t("Embed edit record")).subtitle(t("Stores the edit settings in the file's EXIF")).active(state.borrow().embed_edit_record).build();
     let hdr_row = adw::SwitchRow::builder().title(t("Ultra HDR")).subtitle(t("Adds a gain map for HDR screens when the edit uses HDR")).active(state.borrow().hdr).build();
 
     let refresh: Rc<dyn Fn()> = {
-        let (st, hn, an, qb, mb, rr, hr) = (state.clone(), heif_note.clone(), avif_note.clone(), quality_box.clone(), meta_box.clone(), record_row.clone(), hdr_row.clone());
-        let avif_ok = offered.contains(&ExportFormat::Avif);
+        let (st, hn, an, qb, mb, rr, hr) = (state.clone(), heif_note.clone(), needs_note.clone(), quality_box.clone(), meta_box.clone(), record_row.clone(), hdr_row.clone());
         Rc::new(move || {
             let o = st.borrow();
             let heif = o.format.heif();
             hn.set_visible(heif);
-            an.set_visible(!heif && !avif_ok);
+            an.set_visible(!heif && !none_missing);
             qb.set_visible(o.format != ExportFormat::Png);
             mb.set_visible(!heif);
             rr.set_visible(!heif);
@@ -123,7 +124,7 @@ pub fn show(app: &App, ids: Vec<String>) {
     content.append(&mono(t("Format")));
     content.append(&chip_row(offered.iter().map(|&f| (f, f.label().to_string())).collect(), &state, |o| o.format, |o, v| o.format = v, refresh.clone()));
     content.append(&heif_note);
-    content.append(&avif_note);
+    content.append(&needs_note);
 
     // Quality (LabeledSlider: double-tap the label to reset to 92).
     {

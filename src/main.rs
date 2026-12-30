@@ -36,9 +36,11 @@ mod i18n;
 // (Shared: each app uses the part it needs.)
 #[allow(dead_code)]
 mod intact;
+mod jpegxl;
 mod img;
 mod media;
 mod model;
+mod needs;
 mod render;
 mod rt;
 mod saved;

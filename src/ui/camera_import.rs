@@ -55,7 +55,7 @@ pub fn open(app: &App) {
     let titles = vbox(6);
     titles.append(&mono(t("USB · PTP / MTP")));
     titles.append(&gtk::Label::builder().label(t("Camera")).xalign(0.0).wrap(true).css_classes(["lumen-display"]).build());
-    let subtitle = gtk::Label::builder().xalign(0.0).css_classes(["lumen-value", "dim-label"]).build();
+    let subtitle = gtk::Label::builder().xalign(0.0).wrap(true).css_classes(["lumen-value", "dim-label"]).build();
     titles.append(&subtitle);
     head.append(&titles);
     let chips = hbox(6);
@@ -144,6 +144,13 @@ pub fn open(app: &App) {
     }
     app.window().push(&page);
     refresh_cameras(&s);
+    // (Test builds: straight to the pictures on the card.)
+    if crate::hook!("LUMENCTRL_TEST_CAMERA_OPEN").is_ok() {
+        let first = s.devices.borrow().first().cloned();
+        if let Some(c) = first {
+            connect(&s, c);
+        }
+    }
 }
 
 fn refresh_cameras(s: &Rc<Screen>) {
@@ -310,14 +317,22 @@ fn render_chips(s: &Rc<Screen>) {
     let photos = s.photos.borrow();
     let sel = s.selected.borrow();
     let new: HashSet<String> = photos.iter().filter(|p| !p.already_imported).map(|p| p.uri.clone()).collect();
-    s.chips.append(&gtk::Box::builder().css_classes(["lumen-dot"]).valign(gtk::Align::Center).build());
+    // The camera's name and the three chips; with large text the chips go to the next line.
+    let line = adw::WrapBox::builder().child_spacing(6).line_spacing(6).hexpand(true).build();
+    s.chips.append(&line);
+    let camera = hbox(6);
+    camera.append(&gtk::Box::builder().css_classes(["lumen-dot"]).valign(gtk::Align::Center).build());
     let name = mono(&s.connected.borrow().clone().unwrap_or_default());
     name.add_css_class("lumen-strong");
-    name.set_hexpand(true);
-    s.chips.append(&name);
+    // (All of it in the tooltip.)
+    name.set_wrap(false);
+    name.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    name.set_tooltip_text(s.connected.borrow().as_deref());
+    camera.append(&name);
+    line.append(&camera);
     let sw = Rc::downgrade(s);
     let new2 = new.clone();
-    s.chips.append(&chip(t("New"), *sel == new && !new.is_empty(), None, move || {
+    line.append(&chip(t("New"), *sel == new && !new.is_empty(), None, move || {
         if let Some(s) = sw.upgrade() {
             s.selected.replace(new2.clone());
             update_selection(&s);
@@ -325,14 +340,14 @@ fn render_chips(s: &Rc<Screen>) {
     }));
     let sw = Rc::downgrade(s);
     let all: HashSet<String> = photos.iter().map(|p| p.uri.clone()).collect();
-    s.chips.append(&chip(t("All"), sel.len() == photos.len() && !photos.is_empty(), None, move || {
+    line.append(&chip(t("All"), sel.len() == photos.len() && !photos.is_empty(), None, move || {
         if let Some(s) = sw.upgrade() {
             s.selected.replace(all.clone());
             update_selection(&s);
         }
     }));
     let sw = Rc::downgrade(s);
-    s.chips.append(&chip(t("None"), sel.is_empty(), None, move || {
+    line.append(&chip(t("None"), sel.is_empty(), None, move || {
         if let Some(s) = sw.upgrade() {
             s.selected.borrow_mut().clear();
             update_selection(&s);
@@ -370,6 +385,7 @@ fn render(s: &Rc<Screen>) {
             }
             let l = mono(&st);
             l.add_css_class("lumen-strong");
+            l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
             row.append(&l);
             s.body.append(&row);
         }
@@ -383,7 +399,14 @@ fn render(s: &Rc<Screen>) {
             card.append(&i);
             card.append(&gtk::Label::builder().label(t("Connect your camera")).xalign(0.0).wrap(true).css_classes(["lumen-title"]).build());
             let text = format!("{}{}", t("Use a USB-C cable or an OTG adapter, switch the camera on, and set its USB mode to PTP, MTP or \"PC connection\". "), t("LumenCtrl offers the import when one is plugged in while it is open. SD card readers show up in Import instead."));
-            card.append(&label(&text, &["dim-label"]));
+            // Without GVfs's packages for it no camera shows up here, whatever its USB mode.
+            let missing = crate::needs::camera_modes();
+            if missing.len() < 2 {
+                card.append(&label(&text, &["dim-label"]));
+            }
+            for (mode, package) in missing {
+                card.append(&label(&crate::needs::package(&crate::i18n::f("A camera in {x} mode", &[("x", &mode)]), package), &["dim-label"]));
+            }
             s.body.append(&card);
         }
         if s.connected.borrow().is_none() {
@@ -393,7 +416,7 @@ fn render(s: &Rc<Screen>) {
                 card.append(&gtk::Image::from_icon_name("camera-photo-symbolic"));
                 let col = vbox(2);
                 col.set_hexpand(true);
-                col.append(&gtk::Label::builder().label(&d.label).xalign(0.0).wrap(true).build());
+                col.append(&gtk::Label::builder().label(&d.label).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).build());
                 col.append(&mono(t("Tap to open the card")));
                 card.append(&col);
                 let (sw, d2) = (Rc::downgrade(s), d.clone());
@@ -444,7 +467,7 @@ fn render(s: &Rc<Screen>) {
                 badge.append(&l);
             }
             if p.already_imported {
-                badge.append(&gtk::Label::builder().label(t("IN LIBRARY")).css_classes(["lumen-badge-text", "dim-label"]).build());
+                badge.append(&gtk::Label::builder().label(t("IN LIBRARY")).wrap(true).xalign(0.0).css_classes(["lumen-badge-text", "dim-label"]).build());
             } else if p.taken_at > 0 {
                 badge.append(&gtk::Label::builder().label(short_date(p.taken_at)).css_classes(["lumen-badge-text"]).build());
             }

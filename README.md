@@ -35,8 +35,8 @@ Everything LumenCtrl for Android does, on a Linux phone:
 - **HDR:** edit in HDR with an HDR limit, highlight boost and separate SDR highlights; see which parts go brighter than SDR white; export Ultra HDR JPEGs; merge 2 to 7 bracketed shots into one HDR photo
 - **Video:** the same looks, plus trim, mute and speed (0.5×, 1×, 2×); crop with a draggable frame, rotate and flip; music (mixed with the clip's sound or on its own, with volume and fade-out); make a reel from several clips; export at 720p, 1080p or 4K, at 30 fps or at the clip's own frame rate (up to 60)
 - **Library:** search (name, camera, date), filters (All, Picks, Rejected, Edited, Unedited, ★ 3+), sort (Newest, Oldest, Recently added), star ratings, pick and reject flags, albums (create, rename, delete, add to, remove from), slideshow (2, 4 or 8 seconds) and collage (layouts, shapes, background, spacing, corners)
-- **Import:** pick photos and videos with the file chooser, take a photo with the phone's camera app (LumenCtrl offers what it saved when you come back), "Open with" or `lumenctrl <files>` from any app (opens the first in the editor), or **straight from a camera over USB** (PTP/MTP), with photos you already have left unselected; LumenCtrl offers the import when a camera is plugged in
-- **Export:** JPEG, PNG, WebP, HEIC or AVIF, quality and long edge; metadata policy (keep without location, keep all, strip all); optional watermark and edit record; Ultra HDR; save to Pictures/Lumen and Videos/Lumen, or share through the "Open with" chooser; one photo or a batch
+- **Import:** pick photos and videos with the file chooser, take a photo with the phone's camera app (LumenCtrl offers what it saved when you come back), "Open with" or `lumenctrl <files>` from any app (opens the first in the editor), or **straight from a camera over USB** (PTP/MTP, with an [optional package](#optional-packages)), with photos you already have left unselected; LumenCtrl offers the import when a camera is plugged in
+- **Export:** JPEG, PNG or WebP, and HEIC or AVIF with an [optional package](#optional-packages); quality and long edge; metadata policy (keep without location, keep all, strip all); optional watermark and edit record; Ultra HDR; save to Pictures/Lumen and Videos/Lumen, or share through the "Open with" chooser; one photo or a batch
 - **Library export and import:** the whole library (originals, edits, versions, ratings, flags, albums, AI masks, denoised copies, removals, music, your presets and LUTs) in one file, encrypted with a password you choose (AES-256; without the password nobody can open it, not even you) or, if you insist, an ordinary ZIP; importing adds only what's missing and never replaces or deletes anything. Files from the Android app open here and the other way round
 - **Settings export and import:** privacy switches, accent and export defaults in a small file; importing shows every change first, never touches the app lock and can only make privacy stricter
 - **App lock** with an app PIN and optional fingerprint (fprintd), and a "Lock again" timer, the same as every Ctrl app
@@ -52,7 +52,7 @@ Everything LumenCtrl for Android does, on a Linux phone:
 sudo apk add lumenctrl
 ```
 
-It installs in `/usr` with everything it needs, and updates with the rest of the system (`sudo apk upgrade`, or GNOME Software's updates).
+It installs in `/usr` with everything it needs (some extras are [optional packages](#optional-packages)), and updates with the rest of the system (`sudo apk upgrade`, or GNOME Software's updates).
 
 **Or by hand, from a release:**
 
@@ -61,18 +61,32 @@ Download `LumenCtrl-Linux-<version>-aarch64-alpine.tar.gz` from the
 
 ```sh
 sudo apk add gtk4.0 libadwaita gnome-keyring \
-  gst-plugins-base gst-plugins-good gst-plugins-bad gst-plugins-ugly gst-libav \
-  libwebp libheif gvfs-gphoto2 gvfs-mtp xdg-desktop-portal-gtk
+  gst-plugins-base gst-plugins-good gst-plugins-bad gst-plugins-ugly \
+  libwebp xdg-desktop-portal-gtk
 tar xzf LumenCtrl-Linux-*-aarch64-alpine.tar.gz && cd LumenCtrl-Linux-*-aarch64-alpine
 sh install.sh
 ```
 
 What the packages are for: GTK 4 and libadwaita draw the app; gnome-keyring keeps the app lock's
-key; GStreamer (base, good, bad, ugly and libav) decodes and encodes video (H.264 with x264, AAC,
-MP4); libwebp and libheif (with its HEVC and AV1 encoders) write WebP, HEIC and AVIF; gvfs-gphoto2
-and gvfs-mtp reach cameras over USB; the desktop portal shows the file chooser and the "Open with"
-chooser. Optional: `fprintd` for fingerprint unlock, and a camera app (Snapshot or Megapixels) for
-the camera button. Formats whose library is missing are simply not offered.
+key; GStreamer (base, good, bad and ugly) decodes and encodes video (H.264 with x264, AAC, MP4);
+libwebp writes WebP; the desktop portal shows the file chooser and the "Open with" chooser.
+
+### Optional packages
+
+They don't come with LumenCtrl, to keep it small, whichever way you install it. It works without them, and
+says which one is missing where you would need it. Add only what you use, for example
+`sudo apk add libheif-x265`, and start LumenCtrl again:
+
+| Package | What it adds |
+|---|---|
+| `libheif-x265` | Saving photos as HEIC |
+| `libheif-aom` | Saving photos as AVIF |
+| `glycin-heif` | Opening HEIC and AVIF photos |
+| `gvfs-gphoto2` | Import over USB from a camera in PTP mode |
+| `gvfs-mtp` | Import over USB from a camera in MTP mode |
+| `gst-libav` | Videos in older or rarer formats |
+| `fprintd` | Unlocking with your fingerprint |
+| `snapshot` or `megapixels` | A camera app for the camera button |
 
 ## Built by GitHub
 

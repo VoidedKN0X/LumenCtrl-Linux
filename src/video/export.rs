@@ -421,7 +421,7 @@ impl Muxer {
             let Some(msg) = bus.timed_pop_filtered(gst::ClockTime::from_mseconds(200), &[gst::MessageType::Eos, gst::MessageType::Error]) else { continue };
             match msg.view() {
                 gst::MessageView::Eos(_) => break Ok(()),
-                gst::MessageView::Error(e) => break Err(e.error().to_string()),
+                gst::MessageView::Error(e) => break Err(super::error_text(&e.error())),
                 _ => {}
             }
         };
@@ -440,7 +440,7 @@ impl Drop for Muxer {
 /// Returns it and whether it makes H.264.
 fn video_encoder(ow: u32, oh: u32, fps: i32) -> Result<(gst::Element, bool), String> {
     let br = bitrate(ow, oh, fps);
-    let name = VIDEO_ENCODERS.iter().find(|n| has_element(n)).ok_or("No video encoder (x264enc or openh264enc) is installed")?;
+    let name = VIDEO_ENCODERS.iter().find(|n| has_element(n)).ok_or_else(|| crate::needs::package(crate::i18n::t("Saving a video"), "gst-plugins-ugly"))?;
     let enc = make(name)?;
     match *name {
         "x264enc" => {

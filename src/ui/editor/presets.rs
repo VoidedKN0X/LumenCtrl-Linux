@@ -90,14 +90,16 @@ pub fn build(ed: &Editor) -> Panel {
         let selected = p.preset.as_deref() == Some(u.key().as_str());
         let w = ed.downgrade();
         let name = u.name.clone();
-        flow2.append(&controls::chip(&name, selected, None, None, move || {
+        let b = controls::chip(&name, selected, None, None, move || {
             if let Some(ed) = w.upgrade() {
                 ed.edit(&f("Preset {x}", &[("x", &u.name)]), |e| u.apply_to(e, 1.0));
             }
-        }));
+        });
+        crate::ui::fit::button(&b);
+        flow2.append(&b);
     }
     let w = ed.downgrade();
-    flow2.append(&controls::chip(t("Save current look"), false, Some("list-add-symbolic"), None, move || {
+    let save = controls::chip(t("Save current look"), false, Some("list-add-symbolic"), None, move || {
         let Some(ed) = w.upgrade() else { return };
         let w = ed.downgrade();
         controls::text_dialog(&ed.widget(), t("Save as preset"), "", t("Save"), None, Some(40), move |name| {
@@ -105,7 +107,9 @@ pub fn build(ed: &Editor) -> Panel {
                 ed.save_user_preset(&name);
             }
         });
-    }));
+    });
+    crate::ui::fit::button(&save);
+    flow2.append(&save);
     col.append(&flow2);
     if users.is_empty() {
         let l = controls::mono(t("Saves this photo's sliders, curves and LUT as a preset you can use on other photos. Crop, masks and spots stay with the photo."), false);
@@ -114,7 +118,7 @@ pub fn build(ed: &Editor) -> Panel {
         col.append(&l);
     }
     if let Some(m) = mine {
-        let row = controls::hbox(8);
+        let row = controls::wrap_row(8);
         row.set_margin_top(10);
         let (w, id, name) = (ed.downgrade(), m.id.clone(), m.name.clone());
         row.append(&controls::button(t("Rename"), None, false, true, move || {

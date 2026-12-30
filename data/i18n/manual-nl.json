@@ -1,4 +1,12 @@
 {
+"JPEG XL pictures can't be shown": "JPEG XL-afbeeldingen kunnen niet getoond worden",
+"{what} needs the package {package}, which isn't installed": "{what} vraagt het pakket {package}, en dat is niet geïnstalleerd",
+"A camera in {x} mode": "Een camera in {x}-modus",
+"This video": "Deze video",
+"Saving a video": "Een video bewaren",
+"The sound of a saved video": "Het geluid van een bewaarde video",
+"LumenCtrl can't read this video's format": "LumenCtrl kan het formaat van deze video niet lezen",
+"Mint": "Mint",
 "This phone's sound service doesn't answer, so the video plays without sound.": "De geluidsdienst van deze telefoon antwoordt niet, dus de video speelt zonder geluid.",
  " · audio left out (speed change or mixed formats)": " · audio weggelaten (andere snelheid of verschillende formaten)",
  "Cancelled": "Geannuleerd",
@@ -63,5 +71,8 @@
 "This couldn't be saved. Is this phone's storage full?": "Dit kon niet worden opgeslagen. Is de opslag van deze telefoon vol?",
 "Couldn't delete everything. Is this phone's storage full or read-only?": "Niet alles kon verwijderd worden. Is de opslag van deze telefoon vol of alleen-lezen?",
  "Touch the fingerprint sensor": "Raak de vingerafdruksensor aan",
-"It isn't clear whether the new PIN was saved. Enter it again. Until that works, either PIN may open the app.": "Het is niet duidelijk of de nieuwe pincode bewaard is. Voer ze opnieuw in. Tot dat lukt, kan elk van beide pincodes de app openen."
+"It isn't clear whether the new PIN was saved. Enter it again. Until that works, either PIN may open the app.": "Het is niet duidelijk of de nieuwe pincode bewaard is. Voer ze opnieuw in. Tot dat lukt, kan elk van beide pincodes de app openen.",
+"Confirm with your phone's password": "Bevestig met het wachtwoord van je telefoon",
+"Couldn't confirm it's you. Nothing was deleted.": "Kon niet bevestigen dat jij het bent. Er is niets verwijderd.",
+"Deleting…": "Wissen…"
 }

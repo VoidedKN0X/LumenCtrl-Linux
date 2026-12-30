@@ -475,7 +475,7 @@ impl Inner {
                 match msg.view() {
                     gst::MessageView::Eos(_) => eos = true,
                     gst::MessageView::Error(e) => {
-                        *self.shared.error.lock().unwrap() = Some(e.error().to_string());
+                        *self.shared.error.lock().unwrap() = Some(super::error_text(&e.error()));
                         self.playing = false;
                         self.shared.playing.store(false, SeqCst);
                     }

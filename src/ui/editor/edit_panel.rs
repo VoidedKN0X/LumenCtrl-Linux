@@ -160,8 +160,8 @@ pub fn build(ed: &Editor) -> Panel {
     panel
 }
 
-fn tools_row() -> gtk::Box {
-    let r = controls::hbox(8);
+fn tools_row() -> adw::WrapBox {
+    let r = controls::wrap_row(8);
     r.set_margin_top(4);
     r
 }
@@ -180,6 +180,7 @@ fn group_tools(ed: &Editor, panel: &mut Panel, col: &gtk::Box) {
             }));
             let l = controls::mono(t("On-device · no AI service"), false);
             l.set_valign(gtk::Align::Center);
+            l.set_hexpand(true);
             row.append(&l);
             col.append(&row);
             hdr_tools(ed, col);
@@ -354,7 +355,7 @@ fn lut_tools(ed: &Editor, panel: &mut Panel, col: &gtk::Box) {
         }));
         b.append(&row);
     } else if luts.is_empty() {
-        let l = controls::mono(t("Import a 3D LUT (.cube file) from a color-grading app or LUT pack to use its look here."), false);
+        let l = controls::mono(t("Import a 3D LUT (.cube file) from a colour-grading app or LUT pack to use its look here."), false);
         l.set_margin_start(4);
         b.append(&l);
     }

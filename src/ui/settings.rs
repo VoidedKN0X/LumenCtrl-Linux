@@ -165,7 +165,7 @@ pub fn open(app: &App) {
         let ac = vbox(4);
         ac.set_margin_start(12);
         ac.set_margin_top(4);
-        ac.append(&gtk::Label::builder().label(t("Accent color")).xalign(0.0).build());
+        ac.append(&gtk::Label::builder().label(t("Accent colour")).xalign(0.0).build());
         llist.append(&ac);
         llist.append(&gtk::ScrolledWindow::builder().child(&ab).vscrollbar_policy(gtk::PolicyType::Never).hscrollbar_policy(gtk::PolicyType::External).propagate_natural_height(true).build());
         llist.append(&switch_row(t("Colour from wallpaper"), Some(t("Use your wallpaper's colour as the accent instead of this app's own")), None, system_accent(), |on| set_system_accent(on)));
@@ -238,7 +238,7 @@ pub fn open(app: &App) {
     let (sf, sflist) = section(t("Settings file"));
     {
         let a = app.clone();
-        let r = row(t("Export settings"), Some(t("Privacy switches, accent color and export defaults, in a small file. Never the app lock or its PIN.")), None);
+        let r = row(t("Export settings"), Some(t("Privacy switches, accent colour and export defaults, in a small file. Never the app lock or its PIN.")), None);
         let b = button(t("Export"), None, move |_| export_settings(&a));
         b.set_valign(gtk::Align::Center);
         r.add_suffix(&b);
@@ -297,7 +297,7 @@ pub fn open(app: &App) {
             t("Library: long-press to select · batch rate, flag, album, paste, export, collage"),
             t("Editor: pinch or double-tap to zoom · hold the compare button for the original"),
             t("Sliders: double-tap a label to reset"),
-            t("Masks: drag handles on the photo · tap to sample luminance or color ranges"),
+            t("Masks: drag handles on the photo · tap to sample luminance or colour ranges"),
             t("Heal: tap a blemish · drag circles to move source or target"),
             t("Share any image into Lumen from other apps"),
         ] {

@@ -78,6 +78,10 @@ fn label_or_default(name: String) -> String {
 
 /// Connected cameras (PTP) and MTP devices, mounted or not. Main thread only.
 pub fn cameras() -> Vec<Camera> {
+    // Test builds: LUMENCTRL_TEST_CAMERA=<file address of a folder> is a camera with that folder on its card.
+    if let Ok(root) = crate::hook!("LUMENCTRL_TEST_CAMERA") {
+        return vec![Camera { label: crate::hook!("LUMENCTRL_TEST_CAMERA_NAME").unwrap_or_else(|_| "Example Camera".into()), root: Some(root), volume: None }];
+    }
     let vm = gio::VolumeMonitor::get();
     let mut out: Vec<Camera> = vec![];
     for m in vm.mounts() {

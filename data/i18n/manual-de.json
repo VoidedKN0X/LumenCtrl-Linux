@@ -1,4 +1,12 @@
 {
+"JPEG XL pictures can't be shown": "JPEG-XL-Bilder können nicht angezeigt werden",
+"{what} needs the package {package}, which isn't installed": "{what} braucht das Paket {package}, das nicht installiert ist",
+"A camera in {x} mode": "Eine Kamera im {x}-Modus",
+"This video": "Dieses Video",
+"Saving a video": "Ein Video zu speichern",
+"The sound of a saved video": "Der Ton eines gespeicherten Videos",
+"LumenCtrl can't read this video's format": "LumenCtrl kann das Format dieses Videos nicht lesen",
+"Mint": "Mint",
 "This phone's sound service doesn't answer, so the video plays without sound.": "Der Tondienst dieses Telefons antwortet nicht, daher läuft das Video ohne Ton.",
  " · audio left out (speed change or mixed formats)": " · Ton weggelassen (andere Geschwindigkeit oder verschiedene Formate)",
  "Cancelled": "Abgebrochen",
@@ -63,5 +71,8 @@
 "This couldn't be saved. Is this phone's storage full?": "Das konnte nicht gespeichert werden. Ist der Speicher dieses Telefons voll?",
 "Couldn't delete everything. Is this phone's storage full or read-only?": "Es konnte nicht alles gelöscht werden. Ist der Speicher dieses Telefons voll oder schreibgeschützt?",
  "Touch the fingerprint sensor": "Berühre den Fingerabdrucksensor",
-"It isn't clear whether the new PIN was saved. Enter it again. Until that works, either PIN may open the app.": "Es ist nicht klar, ob die neue PIN gespeichert wurde. Gib sie noch einmal ein. Bis das klappt, kann jede der beiden PINs die App öffnen."
+"It isn't clear whether the new PIN was saved. Enter it again. Until that works, either PIN may open the app.": "Es ist nicht klar, ob die neue PIN gespeichert wurde. Gib sie noch einmal ein. Bis das klappt, kann jede der beiden PINs die App öffnen.",
+"Confirm with your phone's password": "Bestätige mit dem Passwort deines Smartphones",
+"Couldn't confirm it's you. Nothing was deleted.": "Konnte nicht bestätigen, dass du es bist. Es wurde nichts gelöscht.",
+"Deleting…": "Wird gelöscht…"
 }

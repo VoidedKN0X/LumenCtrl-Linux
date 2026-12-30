@@ -47,7 +47,7 @@ pub fn build(ed: &Editor) -> Panel {
     let sel = selected(ed);
     let root = controls::vbox(0);
     let mut panel = Panel::new(&root);
-    let row = controls::hbox(6);
+    let row = controls::wrap_row(6);
     row.set_margin_start(20);
     row.set_margin_end(20);
     row.set_margin_top(8);
@@ -79,7 +79,7 @@ pub fn build(ed: &Editor) -> Panel {
     panel.scroll = Some(scroll);
 
     if st.layer_mode == LayerMode::Text {
-        let row = controls::hbox(8);
+        let row = controls::wrap_row(8);
         row.set_margin_top(4);
         let w = ed.downgrade();
         row.append(&controls::button(t("Add text"), Some("list-add-symbolic"), true, false, move || {
@@ -165,7 +165,7 @@ pub fn build(ed: &Editor) -> Panel {
                 let w = ed.downgrade();
                 col.append(&controls::swatches(sel.color, move |c| {
                     if let Some(ed) = w.upgrade() {
-                        update(&ed, t("Text color"), false, |o| Overlay { color: c, ..o.clone() });
+                        update(&ed, t("Text colour"), false, |o| Overlay { color: c, ..o.clone() });
                     }
                 }));
                 let row = controls::hbox(6);

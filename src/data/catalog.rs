@@ -418,6 +418,18 @@ impl Catalog {
             .collect()
     }
 
+    /// Why the first of `files` that can't be taken in isn't (a JPEG XL picture, or a package that is missing), in words.
+    /// Not looked for longer than a few seconds.
+    pub fn why_not(files: &[PathBuf]) -> Option<String> {
+        let from = std::time::Instant::now();
+        files.iter().take_while(|_| from.elapsed() < std::time::Duration::from_secs(3)).find_map(|f| {
+            if crate::jpegxl::file_jpeg_xl(f) {
+                return Some(crate::i18n::t("JPEG XL pictures can't be shown").to_string());
+            }
+            media::no_reader(f)
+        })
+    }
+
     /// Imports one photo or video from a stream; `name` is only remembered (and searched), the
     /// library file is named by a new id. None if it isn't a photo or video LumenCtrl reads.
     pub fn import_stream(&self, input: &mut dyn Read, name: &str) -> Option<String> {
@@ -1453,6 +1465,20 @@ pub(crate) mod media {
             has_audio: facts.audio,
             ..Default::default()
         })
+    }
+
+    /// Why this video can't be taken in, when it's for want of something that reads its format; None for anything else.
+    pub fn no_reader(file: &Path) -> Option<String> {
+        if sniff(file)? == Kind::Image {
+            return None;
+        }
+        gst::init().ok()?;
+        let uri = gtk::glib::filename_to_uri(file, None).ok()?;
+        let missing = match gst_pbutils::Discoverer::new(gst::ClockTime::from_seconds(5)).ok()?.discover_uri(&uri) {
+            Ok(info) => info.result() == gst_pbutils::DiscovererResult::MissingPlugins,
+            Err(e) => crate::video::is_missing(&e),
+        };
+        missing.then(crate::video::no_reader)
     }
 
     #[derive(Default, Debug)]

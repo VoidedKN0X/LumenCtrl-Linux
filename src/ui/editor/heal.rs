@@ -30,7 +30,7 @@ pub fn build(ed: &Editor) -> Panel {
     let p = ed.params();
     let root = controls::vbox(0);
     let mut panel = Panel::new(&root);
-    let row = controls::hbox(6);
+    let row = controls::wrap_row(6);
     row.set_margin_start(20);
     row.set_margin_end(20);
     row.set_margin_top(8);
@@ -85,7 +85,7 @@ pub fn build(ed: &Editor) -> Panel {
     let i = st.selected_spot;
     if let Some(sel) = usize::try_from(i).ok().and_then(|i| p.spots.get(i)).copied() {
         let i = i as usize;
-        let row = controls::hbox(6);
+        let row = controls::wrap_row(6);
         row.set_margin_top(12);
         let w = ed.downgrade();
         row.append(&controls::chip(t("Heal"), !sel.clone, None, None, move || {
@@ -192,7 +192,7 @@ fn remove_panel(ed: &Editor, panel: &mut Panel, root: &gtk::Box) {
     );
     col.append(&brush.root);
     panel.sync(move |ed, _| brush.set(ed.st().remove_radius, false));
-    let row = controls::hbox(8);
+    let row = controls::wrap_row(8);
     row.set_margin_top(6);
     let w = ed.downgrade();
     let rm = controls::button(t("Remove"), Some("lumenctrl-magic-symbolic"), true, false, move || {

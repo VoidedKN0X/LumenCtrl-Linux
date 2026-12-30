@@ -213,7 +213,7 @@ impl Area {
         } else if st.tool == Tool::Masks && sel_mask == Some(MaskType::Luma) {
             Some(t("Tap to pick a brightness range"))
         } else if st.tool == Tool::Masks && sel_mask == Some(MaskType::Color) {
-            Some(t("Tap to pick a color"))
+            Some(t("Tap to pick a colour"))
         } else if st.show_before {
             Some(t("Before · original"))
         } else {

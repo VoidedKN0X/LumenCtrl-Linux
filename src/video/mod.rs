@@ -170,12 +170,27 @@ pub(crate) fn sample_to_rgba(sample: &gst::Sample) -> Option<Rgba> {
     Some(Rgba { w, h, px })
 }
 
+/// GStreamer's error in words. A format it has no reader for: with the package that has the most of them, or as it is.
+pub(crate) fn error_text(e: &gst::glib::Error) -> String {
+    if is_missing(e) { no_reader() } else { e.to_string() }
+}
+
+pub(crate) fn is_missing(e: &gst::glib::Error) -> bool {
+    e.matches(gst::CoreError::MissingPlugin) || e.matches(gst::StreamError::CodecNotFound)
+}
+
+/// A video format there is nothing here to read with.
+pub(crate) fn no_reader() -> String {
+    use crate::i18n::t;
+    if has_element("avdec_h264") { t("LumenCtrl can't read this video's format").into() } else { crate::needs::package(t("This video"), "gst-libav") }
+}
+
 /// The first error on the bus, if any.
 pub(crate) fn bus_error(pipeline: &gst::Pipeline) -> Option<String> {
     let bus = pipeline.bus()?;
     while let Some(msg) = bus.pop_filtered(&[gst::MessageType::Error]) {
         if let gst::MessageView::Error(e) = msg.view() {
-            return Some(format!("{} ({})", e.error(), e.debug().map(|d| d.to_string()).unwrap_or_default()));
+            return Some(error_text(&e.error()));
         }
     }
     None
