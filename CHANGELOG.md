@@ -4,6 +4,14 @@ What changed in each release of LumenCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.LumenCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.25 (2026-12-30)
+
+**Fixed: "Forgot PIN?" asks the keyring first.** When the keyring's password question was closed or not answered, your library and edits were already deleted although the app lock stayed on. Now nothing is erased until the keyring is open.
+
+**Better: narrow screens.** On the camera import page the note under "Import" is centred and keeps off the edges, and the German name of the text tool fits.
+
+Tested on a Fairphone 6: updating over 1.0.24 with an app PIN, a wrong and a right PIN, and five starts from the lock page. "Forgot PIN?" with the keyring's question closed, unanswered and answered late was tested on a PC with the phone's system. Not tried: turning the phone itself and a real finger on the screen.
+
 ## v1.0.24 (2026-12-30)
 
 **Fixed: long lines in menus**, such as the name of an album, are no longer cut off at the edge of the screen with large text: the letters get smaller, and a very long line ends in "…".
