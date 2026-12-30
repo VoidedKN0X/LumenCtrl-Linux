@@ -81,11 +81,14 @@ pub fn open(app: &App) {
     let line = adw::WrapBox::builder().child_spacing(8).line_spacing(4).wrap_policy(adw::WrapPolicy::Minimum).justify(adw::JustifyMode::Spread).justify_last_line(true).hexpand(true).build();
     line.append(&import_btn);
     let note = mono(t("Copied to private library"));
-    note.set_margin_end(12);
+    note.set_margin_start(6);
+    note.set_margin_end(6);
+    note.set_margin_top(4);
+    note.set_margin_bottom(4);
     note.set_wrap(true);
     note.set_width_chars(16);
-    note.set_justify(gtk::Justification::Right);
-    note.set_xalign(1.0);
+    note.set_justify(gtk::Justification::Center);
+    note.set_xalign(0.5);
     line.append(&note);
     bar.append(&line);
     let overlay = gtk::Overlay::builder().child(&root).build();
