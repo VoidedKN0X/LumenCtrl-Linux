@@ -16,7 +16,7 @@ Tested on a Fairphone 6 (postmarketOS with Phosh): updating over 1.0.23 with an 
 
 ## v1.0.23 (2026-12-30)
 
-a PIN typed while the phone asks for the keyring's password now says "Waiting for the keyring", and LumenCtrl opens by itself after the answer.
+**Fixed:** a PIN typed while the phone asks for the keyring's password now says "Waiting for the keyring", and LumenCtrl opens by itself after the answer.
 
 **Better with large text:** the names in the editors' tool bars get smaller letters, so they fit.
 
@@ -30,7 +30,7 @@ With the phone on its side, the page for your PIN goes back to its top after a w
 
 ## v1.0.21 (2026-12-30)
 
-"Forgot PIN?" on the lock screen asks for your phone's password before it deletes anything. A wrong password, or closing the question, deletes nothing.
+**Changed:** "Forgot PIN?" on the lock screen asks for your phone's password before it deletes anything. A wrong password, or closing the question, deletes nothing.
 
 **New:** LumenCtrl says which package is missing: when you save as HEIC or AVIF, open a HEIC or AVIF photo or an older video format, or connect a camera. The README lists these optional packages. They don't come with LumenCtrl.
 
@@ -60,7 +60,7 @@ Checked on a PC with the phone's system and made-up photos: "Forgot PIN?" with a
 
 ## v1.0.17 (2026-12-27)
 
-With very large text the pages of LumenCtrl are no longer wider than the screen: buttons keep their whole words, the layouts of a collage scroll sideways like its shapes, the frame rates of a video go on a second line, and "Import" is readable again when you import from a camera.
+**Better:** With very large text the pages of LumenCtrl are no longer wider than the screen: buttons keep their whole words, the layouts of a collage scroll sideways like its shapes, the frame rates of a video go on a second line, and "Import" is readable again when you import from a camera.
 
 When the app locks while you are changing your PIN and a finger opens it again, the current PIN is asked first once more; before, a new PIN could be set without it. When you turn on "Unlock with fingerprint" and leave Settings before you touch the reader, the question for your finger ends; before, it went on, and a later touch still turned it on. The delete key of the PIN page has a name for screen readers.
 
@@ -96,7 +96,7 @@ Opening and closing a photo whose saved edit or versions were damaged deleted th
 
 ## v1.0.13 (2026-12-24)
 
-protect your library export with a password. The file is encrypted and opens only in LumenCtrl, on Linux and on Android. An ordinary ZIP is still possible.
+**New:** protect your library export with a password. The file is encrypted and opens only in LumenCtrl, on Linux and on Android. An ordinary ZIP is still possible.
 
 ## v1.0.12 (2026-12-23)
 
@@ -116,7 +116,7 @@ The settings backup now also keeps your choice of video frame rate (30 fps or sa
 
 ## v1.0.8 (2026-12-22)
 
-Video export can keep the clip's own frame rate (up to 60 frames a second) instead of 30: choose "Same as source" in the export sheet. Messages at the bottom now sit above the bar and its Import button instead of covering them, and wrap. In German the video export sheet no longer runs off the screen.
+**New:** Video export can keep the clip's own frame rate (up to 60 frames a second) instead of 30: choose "Same as source" in the export sheet. Messages at the bottom now sit above the bar and its Import button instead of covering them, and wrap. In German the video export sheet no longer runs off the screen.
 
 ## v1.0.7 (2026-12-18)
 
