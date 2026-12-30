@@ -423,7 +423,7 @@ impl Catalog {
     pub fn why_not(files: &[PathBuf]) -> Option<String> {
         let from = std::time::Instant::now();
         files.iter().take_while(|_| from.elapsed() < std::time::Duration::from_secs(3)).find_map(|f| {
-            if crate::jpegxl::file_jpeg_xl(f) {
+            if crate::picsize::file_jpeg_xl(f) {
                 return Some(crate::i18n::t("JPEG XL pictures can't be shown").to_string());
             }
             media::no_reader(f)

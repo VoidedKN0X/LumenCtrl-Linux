@@ -11,7 +11,7 @@
 //! - PNG: in-process with the png crate (8 and 16 bit, palette, gray, alpha). eXIf orientation applied.
 //! - Everything else through GTK's own loaders (gdk::Texture::from_bytes, which uses glycin / gdk-pixbuf
 //!   on the phone and the host): WebP, HEIC/HEIF, AVIF, TIFF, GIF (first frame), BMP and ICO. Never
-//!   JPEG XL or a drawing (jpegxl.rs). HEIF/AVIF carry their rotation in the container, which the loaders
+//!   JPEG XL or a drawing (picsize.rs). HEIF/AVIF carry their rotation in the container, which the loaders
 //!   apply; WebP/TIFF EXIF orientation is applied here unless the
 //!   loader already did (detected from the decoded size).
 //! - Camera raw (DNG, CR2, NEF, ARW, ORF, RW2, PEF, SRW, RAF): GTK when a loader takes it, otherwise the
@@ -115,7 +115,7 @@ pub fn decode(path: &Path, max_dim: u32) -> Result<Rgba, String> {
 /// [`decode`] for a file already in memory.
 pub fn decode_bytes(b: &[u8], max_dim: u32) -> Result<Rgba, String> {
     let max_dim = max_dim.max(1);
-    if crate::jpegxl::jpeg_xl(b) {
+    if crate::picsize::jpeg_xl(b) {
         return Err(t("JPEG XL pictures can't be shown").into());
     }
     let p = probe_bytes(b);
@@ -203,7 +203,7 @@ fn gdk_decode(b: &[u8], max_dim: u32) -> Result<(Rgba, u32, u32), String> {
 
 /// A GDK texture from encoded bytes (thread-safe: GTK documents loading off the main thread).
 pub fn gdk_texture(b: &[u8]) -> Result<gtk::gdk::Texture, String> {
-    if !crate::jpegxl::opens(b) {
+    if !crate::picsize::opens(b, crate::picsize::OWN) {
         return Err("not for a reader".into());
     }
     let bytes = gtk::glib::Bytes::from(b);

@@ -55,6 +55,17 @@ impl Pad {
             self.message.add_css_class("dim-label");
         }
     }
+    /// Back to where the text is: on its side the page is longer than the window, and who had scrolled down to the last digits
+    /// saw neither the dots nor "Wrong PIN". (Once after a try and at a new step, never from the countdown: the page would go
+    /// up every second.)
+    fn to_top(&self) {
+        if let Some(v) = self.root.ancestor(gtk::Viewport::static_type()).and_downcast::<gtk::Viewport>() {
+            v.set_scroll_to_focus(false);
+            if let Some(a) = v.vadjustment() {
+                a.set_value(0.0);
+            }
+        }
+    }
     fn set_enabled(&self, on: bool) {
         for k in self.keys.borrow().iter() {
             k.set_sensitive(on);
@@ -177,6 +188,11 @@ fn pad(title: &str, on_submit: Rc<dyn Fn(String)>, fingerprint: Option<Rc<dyn Fn
                 s(pin);
             }
         } else {
+            if matches!(key, gtk::gdk::Key::Tab | gtk::gdk::Key::ISO_Left_Tab | gtk::gdk::Key::Up | gtk::gdk::Key::Down | gtk::gdk::Key::Left | gtk::gdk::Key::Right) {
+                if let Some(v) = p2.root.ancestor(gtk::Viewport::static_type()).and_downcast::<gtk::Viewport>() {
+                    v.set_scroll_to_focus(true);
+                }
+            }
             return glib::Propagation::Proceed;
         }
         glib::Propagation::Stop
@@ -211,6 +227,16 @@ fn keep_keys(root: &gtk::Box) {
             win.disconnect(id);
         }
     });
+}
+
+/// Turned on its side while locked the page went to its end: it had followed the focus, which is on the whole page. The dots
+/// and "Wrong PIN" were out of sight. (The first Tab or arrow key makes it follow again: "Forgot PIN?" is at the end.)
+fn still_page(root: &gtk::Box) -> gtk::ScrolledWindow {
+    let s = scrolled(root);
+    if let Some(v) = s.child().and_downcast::<gtk::Viewport>() {
+        v.set_scroll_to_focus(false);
+    }
+    s
 }
 
 fn lockout_ticker(p: &Rc<Pad>) {
@@ -358,6 +384,7 @@ pub fn lock_screen(win: &Window) {
                         p2.set_enabled(true);
                         p2.set_message(refused(r), true);
                         crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
+                        p2.to_top();
                         if lock::lockout_remaining() > 0 {
                             lockout_ticker(&p2);
                         }
@@ -391,7 +418,7 @@ pub fn lock_screen(win: &Window) {
     if lock::lockout_remaining() > 0 {
         lockout_ticker(&p);
     }
-    crate::ui::cover::show(win.widget(), &scrolled(&p.root));
+    crate::ui::cover::show(win.widget(), &still_page(&p.root));
     p.root.grab_focus();
     if use_fp {
         // Asked on every lock, while this page shows in the window in front (weak: the page holds this).
@@ -448,6 +475,7 @@ async fn owner_agrees(win: &Window, pad: &Pad) -> bool {
     }
     if !yes {
         pad.set_message(t("Couldn't confirm it's you. Nothing was deleted."), true);
+        pad.to_top();
     }
     yes
 }
@@ -595,10 +623,12 @@ fn flow_page(win: &Window, title: &str, intro: String, verify_current: bool, ver
                             } else {
                                 step.set(1);
                                 p2.set_message(&intro, false);
+                                p2.to_top();
                             }
                         } else {
                             p2.set_message(refused(r), true);
                             crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
+                            p2.to_top();
                             if lock::lockout_remaining() > 0 {
                                 lockout_ticker(&p2);
                             }
@@ -610,11 +640,13 @@ fn flow_page(win: &Window, title: &str, intro: String, verify_current: bool, ver
                     if lock::too_easy(&pin) {
                         p.set_message(t("Too easy to guess. Try a less obvious PIN."), true);
                         crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
+                        p.to_top();
                         return;
                     }
                     first.replace(pin);
                     step.set(2);
                     p.set_message(t("Enter the same PIN again"), false);
+                    p.to_top();
                 }
                 _ => {
                     p.clear();
@@ -623,6 +655,7 @@ fn flow_page(win: &Window, title: &str, intro: String, verify_current: bool, ver
                         step.set(1);
                         p.set_message(t("The PINs didn't match. Start again."), true);
                         crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
+                        p.to_top();
                         return;
                     }
                     do_finish(pin);
@@ -640,7 +673,7 @@ fn flow_page(win: &Window, title: &str, intro: String, verify_current: bool, ver
     let page = adw::NavigationPage::builder().title(title).child(&{
         let tv = adw::ToolbarView::new();
         tv.add_top_bar(&adw::HeaderBar::new());
-        tv.set_content(Some(&scrolled(&p.root)));
+        tv.set_content(Some(&still_page(&p.root)));
         tv
     }).build();
     page_cell.replace(Some(page.clone()));
