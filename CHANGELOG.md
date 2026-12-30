@@ -4,6 +4,16 @@ What changed in each release of LumenCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.LumenCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.24 (2026-12-30)
+
+**Fixed: long lines in menus**, such as the name of an album, are no longer cut off at the edge of the screen with large text: the letters get smaller, and a very long line ends in "…".
+
+**Fixed: with the phone on its side and large text** the camera import page can be scrolled to its photos, and the tabs of the editor's masks stay on the screen.
+
+**Better:** the hints in search fields and other text fields fit on a narrow screen and at a large text size.
+
+Tested on a Fairphone 6 (postmarketOS with Phosh): updating over 1.0.23 with an app PIN set, a wrong and the right PIN, five starts from the lock page, large text, and the camera import page with a folder in place of a camera. On a PC with the same system: every page upright and on its side at normal and large text size, 200 starts, 100 of them locked, and the keyring services gnome-keyring and oo7. Not tried: a real camera, turning the phone itself, and a real finger on the screen.
+
 ## v1.0.23 (2026-12-30)
 
 a PIN typed while the phone asks for the keyring's password now says "Waiting for the keyring", and LumenCtrl opens by itself after the answer.
