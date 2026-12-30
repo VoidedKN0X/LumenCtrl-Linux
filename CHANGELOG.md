@@ -4,6 +4,16 @@ What changed in each release of LumenCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.LumenCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.23 (2026-12-30)
+
+a PIN typed while the phone asks for the keyring's password now says "Waiting for the keyring", and LumenCtrl opens by itself after the answer.
+
+**Better with large text:** the names in the editors' tool bars get smaller letters, so they fit.
+
+**Fixed:** the info about a photo scrolls too when the finger starts on its text.
+
+Checked on a PC with the phone's system and made-up data: the keyring's password asked and answered late, also with a PIN typed in the meantime; the pages in German with large text and long names; 400 starts one after another, half of them with the app lock on and half on one processor core. On a Fairphone 6: updated from the last version with an app PIN, a wrong and the right PIN, five starts. Not tried: a real finger on the screen.
+
 ## v1.0.22 (2026-12-30)
 
 With the phone on its side, the page for your PIN goes back to its top after a wrong PIN, so you see "Wrong PIN" or how long to wait. Before, that text stayed out of sight when you had scrolled down to the lower digits. Pictures of more than 110 megapixels are left out, because opening one could fill the phone's memory; the limit was 120 before. Checked on a Fairphone 6 with made-up data and a test build of the same code: updated from 1.0.21 with a PIN, a wrong PIN refused, PIN changed, after a restart the old one is refused and the new one opens. On a PC with the phone's system: the lock page on its side at two text sizes with wrong PINs, the wait and the right PIN, a far too large picture and damaged ones beside ordinary ones, which still show, and 100 starts with and without a PIN. Not tried: turning the phone itself, a real finger.
