@@ -57,14 +57,20 @@ pub fn open(app: &App) {
     titles.append(&gtk::Label::builder().label(t("Camera")).xalign(0.0).wrap(true).css_classes(["lumen-display"]).build());
     let subtitle = gtk::Label::builder().xalign(0.0).wrap(true).css_classes(["lumen-value", "dim-label"]).build();
     titles.append(&subtitle);
-    head.append(&titles);
-    let chips = hbox(6);
-    head.append(&chips);
     root.append(&head);
+    // The name of the page scrolls with what is under it: on its side, with large text, it left no place for that.
+    let page = vbox(0);
+    let name = vbox(16);
+    name.add_css_class("lumen-header-rest");
+    name.append(&titles);
+    let chips = hbox(6);
+    name.append(&chips);
+    page.append(&name);
     let body = vbox(10);
     body.add_css_class("lumen-pad");
     body.set_margin_bottom(88);
-    let scroller = gtk::ScrolledWindow::builder().child(&body).hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).build();
+    let scroller = gtk::ScrolledWindow::builder().child(&page).hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).build();
+    page.append(&body);
     root.append(&scroller);
 
     let bar = floating_bar();

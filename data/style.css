@@ -68,6 +68,8 @@ dialog.alert > .dialog-contents, dialog.alert floating-sheet, dialog.alert > she
 .vid-row { min-height: 52px; }
 /* ---- Library, settings, export sheet, slideshow, collage, camera import (ui-lib) ---- */
 .lumen-header { padding: 16px 20px 10px 20px; }
+/* The rest of a header that scrolls, right under the first part (16 between them). */
+.lumen-header-rest { padding: 6px 20px 10px 20px; }
 .lumen-pad { padding: 8px 20px 24px 20px; }
 /* Wordmark: "LUMEN/CTRL", 13, semibold, the slash in the accent. */
 .lumen-wordmark { font-weight: 600; font-size: 9.75pt; letter-spacing: 0; }

@@ -166,6 +166,7 @@ pub fn show(app: &App, ids: Vec<String>) {
     let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).build();
     let wm_row = adw::SwitchRow::builder().title(t("Watermark")).subtitle(t("Text in the bottom-right corner")).active(watermark_on.get()).build();
     let wm_entry = adw::EntryRow::builder().title(t("© Your name")).text(state.borrow().watermark.clone().unwrap_or_default()).visible(watermark_on.get()).build();
+    crate::ui::hint::fits(&wm_entry);
     wm_entry.set_max_length(60);
     {
         let (on, e) = (watermark_on.clone(), wm_entry.clone());

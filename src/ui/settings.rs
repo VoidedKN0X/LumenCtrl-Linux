@@ -218,6 +218,7 @@ pub fn open(app: &App) {
             a.update_settings(|s| s.export.metadata = v)
         }));
         let wm = adw::EntryRow::builder().title(t("Watermark")).text(s.watermark.clone().unwrap_or_default()).show_apply_button(true).build();
+        crate::ui::hint::fits(&wm);
         wm.set_max_length(60);
         let a = app.clone();
         wm.connect_apply(move |e| {
@@ -516,7 +517,9 @@ fn export_library(app: &App) {
     let d = adw::AlertDialog::new(Some(t("Export library")), Some(t("Choose a password for the file, at least 8 characters. Write it down: without it the file can't be opened, not even by you. Only LumenCtrl opens the file (Import library); it isn't an ordinary ZIP.")));
     let col = gtk::Box::new(gtk::Orientation::Vertical, 12);
     let first = gtk::PasswordEntry::builder().show_peek_icon(true).placeholder_text(t("Password")).build();
+    crate::ui::hint::fits(&first);
     let second = gtk::PasswordEntry::builder().show_peek_icon(true).placeholder_text(t("Same password again")).build();
+    crate::ui::hint::fits(&second);
     first.update_property(&[gtk::accessible::Property::Label(t("Password"))]);
     second.update_property(&[gtk::accessible::Property::Label(t("Same password again"))]);
     let hint = gtk::Label::builder().xalign(0.0).wrap(true).css_classes(["error"]).visible(false).build();
@@ -623,6 +626,7 @@ fn ask_library_password(app: &App, path: std::path::PathBuf, wrong: Option<&'sta
     let d = adw::AlertDialog::new(Some(t("Import library")), Some(t("This library file is protected. Type the password it was exported with.")));
     let col = gtk::Box::new(gtk::Orientation::Vertical, 12);
     let pw = gtk::PasswordEntry::builder().show_peek_icon(true).placeholder_text(t("Password")).activates_default(true).build();
+    crate::ui::hint::fits(&pw);
     pw.update_property(&[gtk::accessible::Property::Label(t("Password"))]);
     col.append(&pw);
     if let Some(w) = wrong {

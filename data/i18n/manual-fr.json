@@ -1,4 +1,5 @@
 {
+"Name, camera, date": "Nom, appareil, date",
 "JPEG XL pictures can't be shown": "Les images JPEG XL ne peuvent pas être affichées",
 "{what} needs the package {package}, which isn't installed": "{what} : il faut le paquet {package}, qui n'est pas installé",
 "A camera in {x} mode": "Un appareil photo en mode {x}",

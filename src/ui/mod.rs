@@ -9,6 +9,7 @@ pub mod camera_import;
 pub mod collage;
 pub mod editor;
 pub mod export_sheet;
+pub mod hint;
 pub mod widgets;
 pub mod library;
 pub mod cover;

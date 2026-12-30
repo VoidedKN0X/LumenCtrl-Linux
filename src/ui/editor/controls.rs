@@ -298,6 +298,7 @@ pub fn text_dialog(parent: &impl IsA<gtk::Widget>, title: &str, initial: &str, c
     entry.update_property(&[gtk::accessible::Property::Label(title)]);
     if let Some(p) = placeholder {
         entry.set_placeholder_text(Some(p));
+        crate::ui::hint::fits(&entry);
     }
     if let Some(m) = max_len {
         entry.set_max_length(m as i32);

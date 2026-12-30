@@ -341,8 +341,44 @@ pub fn menu_button(icon: &str, tooltip: &str, items: impl Fn() -> Vec<MenuItem> 
             b.append(&btn);
         }
         crate::ui::menus::fill(pop, &b);
+        lines_fit(&b, pop.root().map_or(0, |r| r.width()));
     });
     mb
+}
+
+/// Lines of a menu that would be wider than the window (large text, the long name of an album) get smaller letters, and an
+/// end in "…" where that isn't enough: the beginning of the lines was off the screen.
+fn lines_fit(b: &gtk::Box, width: i32) {
+    let mut c = b.first_child();
+    while let Some(x) = c {
+        c = x.next_sibling();
+        let Some(inner) = x.first_child() else { continue };
+        let (l, icon) = match inner.downcast::<gtk::Label>() {
+            Ok(l) => (Some(l), 0),
+            Err(content) => (content.last_child().and_downcast::<gtk::Label>(), if content.first_child() == content.last_child() { 0 } else { 26 }),
+        };
+        let Some(l) = l else { continue };
+        l.set_attributes(None);
+        let wide = |l: &gtk::Label| l.measure(gtk::Orientation::Horizontal, -1).1;
+        // (The menu's own edges and the button's.)
+        let room = width - 72 - icon;
+        if width <= 0 || wide(&l) <= room {
+            continue;
+        }
+        let small = gtk::pango::AttrList::new();
+        small.insert(gtk::pango::AttrFloat::new_scale(f64::max(room as f64 / wide(&l) as f64, 0.55)));
+        l.set_attributes(Some(&small));
+        let whole = l.label().to_string();
+        let mut part: Vec<char> = whole.chars().take(200).collect();
+        while wide(&l) > room && part.len() > 1 {
+            part.pop();
+            l.set_label(&format!("{}…", part.iter().collect::<String>().trim_end()));
+        }
+        if l.label() != whole {
+            x.set_tooltip_text(Some(&whole));
+            x.update_property(&[gtk::accessible::Property::Label(&whole)]);
+        }
+    }
 }
 
 pub fn icon_button(icon: &str, tooltip: &str, on: impl Fn() + 'static) -> gtk::Button {
@@ -372,6 +408,7 @@ pub fn floating_bar() -> gtk::Box {
 /// TextDialog (LibraryScreen.kt): one line of text, at most `max_len` characters.
 pub fn text_dialog(parent: &impl IsA<gtk::Widget>, title: &str, initial: &str, confirm: &str, on: impl Fn(String) + 'static) {
     let entry = gtk::Entry::builder().text(initial).placeholder_text(t("Name")).max_length(40).activates_default(true).build();
+    crate::ui::hint::fits(&entry);
     entry.update_property(&[gtk::accessible::Property::Label(t("Name"))]);
     let d = adw::AlertDialog::new(Some(title), None);
     d.set_extra_child(Some(&entry));
@@ -451,7 +488,8 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     titles.append(&count);
     header_box.append(&titles);
     let search_row = hbox(8);
-    let search = gtk::SearchEntry::builder().placeholder_text(t("Search name, camera, date")).hexpand(true).css_classes(["lumen-search"]).build();
+    let search = gtk::SearchEntry::builder().placeholder_text(t("Name, camera, date")).hexpand(true).css_classes(["lumen-search"]).build();
+    crate::ui::hint::fits(&search);
     search.update_property(&[gtk::accessible::Property::Label(t("Search name, camera, date"))]);
     search_row.append(&search);
     let filters = hbox(6);
@@ -1028,6 +1066,7 @@ fn update(lib: &Rc<Lib>, data: bool) {
                 b.append(&rename);
                 b.append(&del);
                 pop.set_child(Some(&b));
+                pop.connect_map(move |p| lines_fit(&b, p.root().map_or(0, |r| r.width())));
                 mb.set_popover(Some(&pop));
                 lib.albums.append(&mb);
             } else {

@@ -118,7 +118,10 @@ pub fn build(ed: &Editor) -> Panel {
         b.append(&controls::muted(t(
             "Select a subject, sky, background or people parts with on-device AI, or add a gradient, luminance or colour range. Each mask has its own exposure, colour and detail sliders.",
         )));
-        root.append(&b);
+        // (On its side, with large text, it pushed the tabs off the screen.)
+        let scroll = controls::scroller(&b);
+        root.append(&scroll);
+        panel.scroll = Some(scroll);
         return panel;
     };
     let i = sel_i as usize;
