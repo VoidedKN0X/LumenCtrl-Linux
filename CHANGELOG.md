@@ -4,6 +4,24 @@ What changed in each release of LumenCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.LumenCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.21 (2026-12-30)
+
+"Forgot PIN?" on the lock screen asks for your phone's password before it deletes anything. A wrong password, or closing the question, deletes nothing.
+
+**New:** LumenCtrl says which package is missing: when you save as HEIC or AVIF, open a HEIC or AVIF photo or an older video format, or connect a camera. The README lists these optional packages. They don't come with LumenCtrl.
+
+**Fixed:** with large text, the collage page keeps its title and "Save" whole, and other titles and labels are no longer cut off.
+
+**Fixed:** with large text, the last buttons in the photo editor's Blur, Text and Masks tools and in the video editor are no longer cut off; they go to the next line. A camera with a very long name no longer pushes buttons off the screen.
+
+**Fixed:** with a keyboard, Enter on the PIN page always gives the PIN.
+
+**Changed:** LumenCtrl no longer offers itself for JPEG XL photos or opens them, and says so. A damaged one could keep the phone busy until LumenCtrl was closed.
+
+The green accent colour is now called Mint. The colour itself is the same.
+
+Checked on a PC with the phone's system and made-up photos: "Forgot PIN?" with a wrong password, closed and confirmed; the app lock before and after a change of keyring service; every page in German and French with large text and with long names; a damaged JPEG XL picture, an SVG drawing and ordinary JPEG, PNG and WebP photos; 400 starts one after another, half of them with the app lock on and half on one processor core. On a Fairphone 6: updated over 1.0.20 with an app PIN, and "Forgot PIN?" refused and confirmed with a stand-in for the phone's question. Not tried: a real camera over USB, the phone's own password question with a real password, and a real finger on the screen.
+
 ## v1.0.20 (2026-12-29)
 
 **Fixed: in the photo editor, a drag to the right with a finger moves what you are editing.** Until now a finger that moved to the right took the whole page along, back to the photos: you couldn't pull in the left side of a crop, drag a point of the curve to the right, or move a mask, a text or a zoomed picture that way. Now they follow the finger. A swipe that starts at the left edge of the screen still goes back, and so does a swipe over a picture that isn't zoomed and has nothing to move. Tested on a PC with the phone's system, a finger on its screen and made-up photos: both sides of the crop, the curve, a mask, a text, drawing, zooming with two fingers, and the swipe back, the crop, the curve and zooming also in very large text. On a Fairphone 6, with a pointer: the update from 1.0.19 with a PIN, the crop, the curve, and the edit kept. Not tried: a real finger on the phone.
