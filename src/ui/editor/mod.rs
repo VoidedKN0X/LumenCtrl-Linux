@@ -653,6 +653,7 @@ impl Editor {
                 }
             });
             bar.append(&b);
+            crate::ui::widgets::tab_fits(&bar, &l);
             list.push((tool, b, l));
         }
         self.0.tools.replace(list);

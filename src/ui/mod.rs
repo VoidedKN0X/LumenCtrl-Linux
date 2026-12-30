@@ -24,6 +24,7 @@ pub mod video_editor;
 pub mod window;
 pub mod blurbar;
 pub mod release;
+pub mod touchtext;
 #[cfg(feature = "testhooks")]
 pub mod frametest;
 #[cfg(feature = "testhooks")]

@@ -376,7 +376,7 @@ impl Ed {
             let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
             row.set_halign(gtk::Align::Center);
             row.append(&gtk::Image::from_icon_name(icon));
-            // (Large text: a long name ends in "…" instead of pushing the last tabs off the screen; all of it in the tooltip.)
+            // (Large text: a long name gets smaller, and at last ends in "…", instead of pushing the last tabs off the screen.)
             let l = gtk::Label::builder().label(label).ellipsize(gtk::pango::EllipsizeMode::End).build();
             row.append(&l);
             b.set_child(Some(&row));
@@ -387,6 +387,7 @@ impl Ed {
                 }
             });
             bar.append(&b);
+            crate::ui::widgets::tab_fits(&bar, &l);
             tabs.push(b);
         }
         me.tabs.replace(tabs);

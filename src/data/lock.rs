@@ -413,7 +413,10 @@ async fn check_pin(pin: String, still: impl Fn() -> bool) -> PinResult {
     if lockout_remaining() > 0 {
         return PinResult::LockedOut;
     }
-    let file = match kr("vault", guard::Secret::Get).await {
+    // (Without [KEYRING_WAIT]: every step has its own limit in guard.rs, and the question about the keyring's
+    // password stays up for two minutes, so there is time to type it.)
+    guard::ask_again();
+    let file = match guard::keyring(crate::app_id(), "vault", guard::Secret::Get).await {
         Ok(Some(b)) => serde_json::from_slice::<VaultFile>(&b).ok(),
         Ok(None) => None,
         Err(()) => return PinResult::NoKeyring,
