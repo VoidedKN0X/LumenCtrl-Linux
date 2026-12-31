@@ -31,7 +31,8 @@ impl FrameGrabber {
         let (w, h) = (((uw as f32 * s).round() as u32).max(1), ((uh as f32 * s).round() as u32).max(1));
         let pipeline = gst::Pipeline::new();
         let src = gst::ElementFactory::make("filesrc").property("location", path.to_string_lossy().as_ref()).build().map_err(|e| e.to_string())?;
-        let dec = decodebin()?;
+        // (In software: it's one picture at a time, and the phone's hardware has no room for this next to the player.)
+        let dec = decodebin(true)?;
         let chain = upright_rgba_chain(info.orientation, w, h)?;
         let sink = gst_app::AppSink::builder().sync(false).max_buffers(1).build();
         pipeline.add_many([&src, &dec]).map_err(|e| e.to_string())?;

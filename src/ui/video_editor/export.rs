@@ -141,7 +141,7 @@ pub fn export_videos(app: &App, ids: Vec<String>, max_edge: u32, share: bool, re
                             } else {
                                 let mut msg = if reel { t("Reel saved to Videos/Lumen and your library").to_string() } else { f("Saved {x} video(s) to Videos/Lumen", &[("x", &files.len())]) };
                                 if audio_dropped {
-                                    msg += t(" · audio left out (speed change or mixed formats)");
+                                    msg += t(" · audio left out (speed change, mixed formats or one that can't be read)");
                                 }
                                 app.toast(&msg);
                             }

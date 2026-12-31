@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 
 use gst::prelude::*;
 
-use super::{bus_error, decodebin, link_dynamic, make, make_first, preroll, us};
+use super::{bus_error, decodebin, link_dynamic, make, make_first, us};
 use crate::model::params::VideoEdit;
 
 pub const RATE: u32 = 48_000;
@@ -22,11 +22,25 @@ pub const AAC_BITRATE: u32 = 192_000;
 
 /// AAC encoders, best first (the phone has all three; the PC usually only avenc_aac).
 pub const AAC_ENCODERS: [&str; 3] = ["fdkaacenc", "voaacenc", "avenc_aac"];
+/// One AAC packet, in frames.
+const PACKET: u64 = 1024;
+
+/// How many frames late an encoder's sound comes out (measured; none of them says so, and an MP4 of GStreamer's has
+/// no room to tell): up to 43 ms behind the picture.
+fn late(encoder: &str) -> u64 {
+    match encoder {
+        "fdkaacenc" => 2048,
+        "voaacenc" => 1600,
+        _ => 1024,
+    }
+}
 
 /// An encoded audio track: its caps for the muxer and its samples (data and timing), in order.
 pub struct Encoded {
     pub caps: gst::Caps,
     pub samples: Vec<gst::Buffer>,
+    /// False when a clip's own sound couldn't be read: there is silence, or only the music, in its place.
+    pub whole: bool,
 }
 
 /// One clip of the export: its sound span (source µs) and its music. `out_us` is how long the clip
@@ -56,10 +70,12 @@ pub fn render(parts: &[Part], gap_us: i64, cancel: &AtomicBool) -> Result<Encode
     let mut pcm = vec![0i16; CHUNK * CHANNELS];
     let mut mix = vec![0f32; CHUNK * CHANNELS];
     let mut tmp = vec![0f32; CHUNK * CHANNELS];
+    let mut whole = true;
     for (index, part) in parts.iter().enumerate() {
         let total = (part.out_us * RATE as i64 / 1_000_000).max(0);
         let keep_original = !part.edit.mute && part.edit.speed == 1.0;
         let mut original = if keep_original { PcmReader::open(&part.video, part.start_us, part.end_us) } else { None };
+        whole &= !keep_original || original.is_some() || !super::probe::has_audio(&part.video);
         let mut music = music_of(part).and_then(|f| PcmReader::open(&f, 0, i64::MAX));
         let vol = part.edit.music_volume;
         let mut done = 0i64;
@@ -103,7 +119,7 @@ pub fn render(parts: &[Part], gap_us: i64, cancel: &AtomicBool) -> Result<Encode
     // End of stream (Android ends with one silent frame).
     pcm[..CHANNELS].fill(0);
     enc.feed(&pcm[..CHANNELS])?;
-    enc.finish()
+    Ok(Encoded { whole, ..enc.finish()? })
 }
 
 /// The music's gain at `t_us` into a clip lasting `out_us` (before the volume): a 20 ms fade-in
@@ -119,18 +135,25 @@ struct AacEncoder {
     pipeline: gst::Pipeline,
     src: gst_app::AppSrc,
     frames_in: u64,
+    /// Packets at the start that hold only the encoder's delay (filled up to whole ones).
+    skip: u64,
     out: Arc<Mutex<(Option<gst::Caps>, Vec<gst::Buffer>)>>,
 }
 
 impl AacEncoder {
     fn new() -> Result<AacEncoder, String> {
+        Self::one_of(&AAC_ENCODERS)
+    }
+
+    fn one_of(names: &[&str]) -> Result<AacEncoder, String> {
         super::init()?;
         let pipeline = gst::Pipeline::new();
         let caps = gst::Caps::builder("audio/x-raw").field("format", "S16LE").field("rate", RATE as i32).field("channels", CHANNELS as i32).field("layout", "interleaved").build();
         let src = gst_app::AppSrc::builder().caps(&caps).format(gst::Format::Time).max_bytes(1 << 20).block(true).build();
         let conv = make("audioconvert")?;
-        let enc = make_first(&AAC_ENCODERS).map_err(|_| crate::needs::package(crate::i18n::t("The sound of a saved video"), "gst-plugins-bad"))?;
+        let enc = make_first(names).map_err(|_| crate::needs::package(crate::i18n::t("The sound of a saved video"), "gst-plugins-bad"))?;
         super::set_opt(&enc, "bitrate", &AAC_BITRATE.to_string());
+        let late = late(&enc.factory().map(|f| f.name().to_string()).unwrap_or_default());
         let raw = gst::Caps::builder("audio/mpeg").field("mpegversion", 4).field("stream-format", "raw").build();
         let filter = gst::ElementFactory::make("capsfilter").property("caps", &raw).build().map_err(|e| e.to_string())?;
         let sink = gst_app::AppSink::builder().sync(false).build();
@@ -154,10 +177,16 @@ impl AacEncoder {
         pipeline.add_many([src.upcast_ref(), &conv, &enc, &filter, sink.upcast_ref()]).map_err(|e| e.to_string())?;
         gst::Element::link_many([src.upcast_ref(), &conv, &enc, &filter, sink.upcast_ref()]).map_err(|e| e.to_string())?;
         pipeline.set_state(gst::State::Playing).map_err(|_| bus_error(&pipeline).unwrap_or_else(|| "AAC encoder failed".into()))?;
-        Ok(AacEncoder { pipeline, src, frames_in: 0, out })
+        let skip = late.div_ceil(PACKET);
+        let mut e = AacEncoder { pipeline, src, frames_in: 0, skip, out };
+        e.feed(&vec![0; (skip * PACKET - late) as usize * CHANNELS])?;
+        Ok(e)
     }
 
     fn feed(&mut self, pcm: &[i16]) -> Result<(), String> {
+        if pcm.is_empty() {
+            return Ok(());
+        }
         let frames = (pcm.len() / CHANNELS) as u64;
         let mut bytes = Vec::with_capacity(pcm.len() * 2);
         for s in pcm {
@@ -174,7 +203,10 @@ impl AacEncoder {
         Ok(())
     }
 
-    fn finish(self) -> Result<Encoded, String> {
+    /// The packets with the sound, each at its own time: without the delay at the start, and to the last frame.
+    fn finish(mut self) -> Result<Encoded, String> {
+        let packets = self.frames_in.div_ceil(PACKET);
+        self.feed(&vec![0; (self.skip * PACKET) as usize * CHANNELS])?;
         let _ = self.src.end_of_stream();
         let bus = self.pipeline.bus().unwrap();
         let mut err = None;
@@ -194,7 +226,15 @@ impl AacEncoder {
         }
         let mut o = self.out.lock().unwrap();
         let caps = o.0.take().ok_or("AAC encoder gave no format")?;
-        Ok(Encoded { caps, samples: std::mem::take(&mut o.1) })
+        let at = |n: usize| gst::ClockTime::from_nseconds(n as u64 * PACKET * 1_000_000_000 / RATE as u64);
+        let own = std::mem::take(&mut o.1).into_iter().skip(self.skip as usize).take(packets as usize);
+        let samples = own.enumerate().map(|(n, mut b)| {
+            let m = b.make_mut();
+            m.set_pts(at(n));
+            m.set_dts(gst::ClockTime::NONE);
+            b
+        });
+        Ok(Encoded { caps, samples: samples.collect(), whole: true })
     }
 }
 
@@ -221,7 +261,7 @@ impl PcmReader {
         }
         let pipeline = gst::Pipeline::new();
         let src = gst::ElementFactory::make("filesrc").property("location", file.to_string_lossy().as_ref()).build().ok()?;
-        let dec = decodebin().ok()?;
+        let dec = decodebin(true).ok()?;
         let conv = make("audioconvert").ok()?;
         let caps = gst::Caps::builder("audio/x-raw").field("format", "F32LE").field("layout", "interleaved").build();
         let sink = gst_app::AppSink::builder().caps(&caps).sync(false).max_buffers(16).build();
@@ -233,7 +273,25 @@ impl PcmReader {
             let sink = c.static_pad("sink")?;
             (!sink.is_linked()).then(|| c.clone())
         });
-        preroll(&pipeline).ok()?;
+        // Looks between short waits: without a decoder for this sound nothing ever comes, and that is told at once.
+        let ready = (|| {
+            pipeline.set_state(gst::State::Paused).ok()?;
+            for _ in 0..100 {
+                match pipeline.state(gst::ClockTime::from_mseconds(200)).0 {
+                    Ok(gst::StateChangeSuccess::Async) => {}
+                    r => return r.ok(),
+                }
+                let missing = pipeline.bus()?.pop_filtered(&[gst::MessageType::Element]).is_some_and(|m| m.structure().is_some_and(|s| s.name() == "missing-plugin"));
+                if missing && !conv.static_pad("sink")?.is_linked() {
+                    return None;
+                }
+            }
+            None
+        })();
+        if ready.is_none() {
+            let _ = pipeline.set_state(gst::State::Null);
+            return None;
+        }
         let stop = if end_us == i64::MAX { gst::ClockTime::NONE } else { Some(us(end_us)) };
         if start_us > 0 || stop.is_some() {
             pipeline
@@ -389,6 +447,43 @@ mod tests {
         assert_eq!(s.get::<i32>("rate").unwrap(), 48000);
         // ~1 s of AAC at 1024 frames per packet.
         assert!((45..=52).contains(&enc.samples.len()), "{}", enc.samples.len());
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// The sound stays where it was: a click half a second in comes out half a second in, with every encoder.
+    #[test]
+    fn encoders_keep_the_time() {
+        let d = testclip::dir();
+        let mut late = vec![];
+        for name in AAC_ENCODERS.into_iter().filter(|e| super::super::has_element(e)) {
+            let mut enc = AacEncoder::one_of(&[name]).unwrap();
+            let mut pcm = vec![0i16; RATE as usize * CHANNELS];
+            for (i, s) in pcm[24000 * CHANNELS..24010 * CHANNELS].iter_mut().enumerate() {
+                *s = if i % 4 < 2 { 20000 } else { -20000 };
+            }
+            for c in pcm.chunks(CHUNK * CHANNELS) {
+                enc.feed(c).unwrap();
+            }
+            let e = enc.finish().unwrap();
+            let f = d.join(format!("{name}.mp4"));
+            let p = gst::parse::launch(&format!("appsrc name=a format=time ! mp4mux ! filesink location=\"{}\"", f.display())).unwrap().downcast::<gst::Pipeline>().unwrap();
+            let a = p.by_name("a").unwrap().downcast::<gst_app::AppSrc>().unwrap();
+            a.set_caps(Some(&e.caps));
+            p.set_state(gst::State::Playing).unwrap();
+            for b in e.samples {
+                a.push_buffer(b).unwrap();
+            }
+            a.end_of_stream().unwrap();
+            p.bus().unwrap().timed_pop_filtered(gst::ClockTime::from_seconds(20), &[gst::MessageType::Eos]).unwrap();
+            p.set_state(gst::State::Null).unwrap();
+            let mut r = PcmReader::open(&f, 0, i64::MAX).unwrap();
+            let mut buf = vec![0f32; 60000 * 2];
+            let n = r.read(&mut buf, 60000);
+            let at = (0..n).max_by(|&a, &b| buf[a * 2].abs().total_cmp(&buf[b * 2].abs())).unwrap() as i64;
+            eprintln!("{name}: {} samples late", at - 24005);
+            late.push((name, at - 24005));
+        }
+        assert!(late.iter().all(|(_, n)| n.abs() < 48), "{late:?}");
         let _ = std::fs::remove_dir_all(d);
     }
 }

@@ -723,7 +723,7 @@ impl App {
                     Ok((_, n, dropped)) => {
                         let mut s = if reel { t("Reel saved to Movies/Lumen and your library").to_string() } else { f("Saved {x} video(s) to Movies/Lumen", &[("x", &n)]) };
                         if dropped {
-                            s.push_str(t(" · audio left out (speed change or mixed formats)"));
+                            s.push_str(t(" · audio left out (speed change, mixed formats or one that can't be read)"));
                         }
                         me.toast(&videos_folder(s));
                     }

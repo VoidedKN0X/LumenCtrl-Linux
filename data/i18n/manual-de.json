@@ -9,7 +9,7 @@
 "LumenCtrl can't read this video's format": "LumenCtrl kann das Format dieses Videos nicht lesen",
 "Mint": "Mint",
 "This phone's sound service doesn't answer, so the video plays without sound.": "Der Tondienst dieses Telefons antwortet nicht, daher läuft das Video ohne Ton.",
- " · audio left out (speed change or mixed formats)": " · Ton weggelassen (andere Geschwindigkeit oder verschiedene Formate)",
+ " · audio left out (speed change, mixed formats or one that can't be read)": " · Ton weggelassen (andere Geschwindigkeit, verschiedene Formate oder ein unlesbares)",
  "Cancelled": "Abgebrochen",
  "Checking…": "Wird geprüft…",
  "Confirm the change": "Änderung bestätigen",

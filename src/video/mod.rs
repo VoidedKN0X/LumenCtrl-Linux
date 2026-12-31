@@ -16,6 +16,7 @@
 pub mod audio_mix;
 pub mod export;
 pub mod frames;
+pub mod hwseek;
 pub mod player;
 pub mod probe;
 pub mod reel;
@@ -54,9 +55,12 @@ pub(crate) fn set_opt(e: &gst::Element, name: &str, value: &str) {
     }
 }
 
-/// decodebin3 when there is one (the phone), decodebin otherwise.
-pub(crate) fn decodebin() -> Result<gst::Element, String> {
-    make_first(&["decodebin3", "decodebin"])
+/// decodebin, with no hardware decoder for a film it would hang on, or none at all (hwseek.rs; decodebin3 lets nobody
+/// choose).
+pub(crate) fn decodebin(software: bool) -> Result<gst::Element, String> {
+    let d = make_first(&["decodebin", "decodebin3"])?;
+    hwseek::watch(&d, software);
+    Ok(d)
 }
 
 /// Where a video's music copy is stored: `<video name without extension>.music-<musicId>` beside it
@@ -137,19 +141,20 @@ impl Orientation {
     }
 }
 
-/// videoflip (fixed method) ! videoconvertscale ! RGBA w x h, square pixels: the chain that turns
-/// decoded frames into upright RGBA of a chosen size (VideoBlit's job on Android).
+/// videoconvertscale ! RGBA ! videoflip (fixed method): the chain that turns decoded frames into upright RGBA of w x h
+/// (VideoBlit's job on Android). Scaled first and turned last: playbin puts a scaler of its own before the chain, which
+/// takes the size it finds there, and with the upright one it squeezed a film that lies on its side into black edges.
 pub(crate) fn upright_rgba_chain(orientation: Orientation, w: u32, h: u32) -> Result<Vec<gst::Element>, String> {
-    let flip = make("videoflip")?;
-    flip.set_property_from_str("method", orientation.videoflip_method());
-    let conv = make_first(&["videoconvertscale", "videoconvert"])?;
-    let mut chain = vec![flip, conv];
+    let mut chain = vec![make_first(&["videoconvertscale", "videoconvert"])?];
     if !has_element("videoconvertscale") {
         chain.push(make("videoscale")?);
     }
-    let caps = gst::Caps::builder("video/x-raw").field("format", "RGBA").field("width", w as i32).field("height", h as i32).field("pixel-aspect-ratio", gst::Fraction::new(1, 1)).build();
-    let filter = gst::ElementFactory::make("capsfilter").property("caps", &caps).build().map_err(|e| e.to_string())?;
-    chain.push(filter);
+    let (sw, sh) = if orientation.swaps_sides() { (h, w) } else { (w, h) };
+    let caps = gst::Caps::builder("video/x-raw").field("format", "RGBA").field("width", sw as i32).field("height", sh as i32).field("pixel-aspect-ratio", gst::Fraction::new(1, 1)).build();
+    chain.push(gst::ElementFactory::make("capsfilter").property("caps", &caps).build().map_err(|e| e.to_string())?);
+    let flip = make("videoflip")?;
+    flip.set_property_from_str("method", orientation.videoflip_method());
+    chain.push(flip);
     Ok(chain)
 }
 

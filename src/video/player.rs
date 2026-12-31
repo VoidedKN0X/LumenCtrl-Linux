@@ -21,6 +21,7 @@ use gst::prelude::*;
 
 use super::audio_mix::music_gain;
 use super::probe::{VideoInfo, probe};
+use super::hwseek::{self, let_go};
 use super::{has_element, make, ms, sample_to_rgba, upright_rgba_chain, work_size};
 use crate::img::Rgba;
 use crate::model::params::VideoEdit;
@@ -72,6 +73,9 @@ struct Inner {
     video: gst::Element,
     music: Option<(String, gst::Element)>,
     audio_sink: Option<&'static str>,
+    /// To open the film again: the pictures' size and where they go.
+    size: (u32, u32),
+    deliver: Deliver,
     edit: VideoEdit,
     playing: bool,
     /// Rate the video pipeline was last seeked with.
@@ -131,13 +135,13 @@ impl Player {
             }
         });
 
-        let video = pipeline(path, &info, (w, h), &deliver, audio_sink)?;
+        let video = pipeline(path, &info, (w, h), &deliver, audio_sink, false)?;
         let (tx, rx) = channel::<Do>();
-        let mut inner = Inner { path: path.to_path_buf(), info: info.clone(), video, music: None, audio_sink, edit: VideoEdit::default(), playing: false, rate: 1.0, shared: shared.clone(), say };
+        let mut inner = Inner { path: path.to_path_buf(), info: info.clone(), video, music: None, audio_sink, size: (w, h), deliver, edit: VideoEdit::default(), playing: false, rate: 1.0, shared: shared.clone(), say };
         std::thread::Builder::new()
             .name("player".into())
             .spawn(move || {
-                inner.open((w, h), &deliver);
+                inner.open();
                 inner.follow(&rx);
                 inner.close();
             })
@@ -195,8 +199,9 @@ impl Drop for Player {
     }
 }
 
-/// The video's playbin: frames to [deliver], sound to the phone or to [audio_sink].
-fn pipeline(path: &Path, info: &VideoInfo, (w, h): (u32, u32), deliver: &Deliver, audio_sink: Option<&str>) -> Result<gst::Element, String> {
+/// The video's playbin: frames to [deliver], sound to the phone or to [audio_sink], decoded in `software` only or in
+/// hardware where that works.
+fn pipeline(path: &Path, info: &VideoInfo, (w, h): (u32, u32), deliver: &Deliver, audio_sink: Option<&str>, software: bool) -> Result<gst::Element, String> {
     // Video sink: upright RGBA of the working size into an appsink, latest frame wins.
     let bin = gst::Bin::new();
     let chain = upright_rgba_chain(info.orientation, w, h)?;
@@ -223,6 +228,7 @@ fn pipeline(path: &Path, info: &VideoInfo, (w, h): (u32, u32), deliver: &Deliver
             .build(),
     );
     let video = make_first_playbin()?;
+    hwseek::watch(&video, software);
     let uri = glib::filename_to_uri(path, None).map_err(|e| e.to_string())?;
     video.set_property("uri", uri.as_str());
     video.set_property("video-sink", &bin);
@@ -236,23 +242,15 @@ fn pipeline(path: &Path, info: &VideoInfo, (w, h): (u32, u32), deliver: &Deliver
     Ok(video)
 }
 
-/// Stops [e] for good on a thread of its own: a sound output that hangs may hold this for ever.
-fn let_go(e: gst::Element) {
-    std::thread::spawn(move || {
-        let _ = e.set_state(gst::State::Null);
-    });
-}
-
-/// Brings [e] to its first frame; false when none came in time. (Opening the sound output may hold set_state itself,
-/// so that too is asked on a thread that nobody waits for longer.)
-fn first_frame(e: &gst::Element) -> bool {
+/// Brings [e] to its first frame: an error, or None when none came in time. (Opening the sound output may hold
+/// set_state itself, so that too is asked on a thread that nobody waits for longer.)
+fn first_frame(e: &gst::Element) -> Option<Result<(), gst::StateChangeError>> {
     let (tx, rx) = channel();
     let e = e.clone();
     std::thread::spawn(move || {
         let _ = tx.send(e.set_state(gst::State::Paused).and_then(|_| e.state(PATIENCE).0));
     });
-    // (An error isn't the sound service: it's told as one.)
-    rx.recv_timeout(PATIENCE.into()).is_ok_and(|r| r != Ok(gst::StateChangeSuccess::Async))
+    rx.recv_timeout(PATIENCE.into()).ok().filter(|r| *r != Ok(gst::StateChangeSuccess::Async)).map(|r| r.map(|_| ()))
 }
 
 fn make_first_playbin() -> Result<gst::Element, String> {
@@ -289,16 +287,26 @@ fn audio_sink_element(name: &str) -> Result<gst::Element, String> {
 }
 
 impl Inner {
-    /// The first frame. When the sound output hangs, the video goes on without it.
-    fn open(&mut self, size: (u32, u32), deliver: &Deliver) {
-        if !first_frame(&self.video)
-            && !self.shared.closed.load(SeqCst)
-            && let Ok(v) = pipeline(&self.path, &self.info, size, deliver, Some("fakesink")) {
-                let_go(std::mem::replace(&mut self.video, v));
-                self.audio_sink = Some("fakesink");
-                first_frame(&self.video);
-                let _ = self.say.try_send(Say::NoSound);
-            }
+    /// The first frame. When the hardware doesn't open the film it's software; when the sound output hangs, the video
+    /// goes on without it. (An error isn't the sound service: the second one is told.)
+    fn open(&mut self) {
+        let mut came = first_frame(&self.video);
+        if matches!(came, Some(Err(_))) && !self.shared.closed.load(SeqCst) && self.again(self.audio_sink) {
+            came = first_frame(&self.video);
+        }
+        if came.is_none() && !self.shared.closed.load(SeqCst) && self.again(Some("fakesink")) {
+            self.audio_sink = Some("fakesink");
+            first_frame(&self.video);
+            let _ = self.say.try_send(Say::NoSound);
+        }
+    }
+
+    /// The film in a new pipeline, in software.
+    fn again(&mut self, audio_sink: Option<&'static str>) -> bool {
+        let Ok(v) = pipeline(&self.path, &self.info, self.size, &self.deliver, audio_sink, true) else { return false };
+        v.set_property("mute", self.edit.mute);
+        let_go(std::mem::replace(&mut self.video, v));
+        true
     }
 
     /// Does what it's told until the player is gone. Of the same thing asked several times in a row only the last.
@@ -400,7 +408,15 @@ impl Inner {
         let rate = self.edit.speed as f64;
         let end = self.trim_end();
         let pos = ms_pos.clamp(0, (end - 1).max(0));
-        let _ = self.video.seek(rate, gst::SeekFlags::FLUSH | gst::SeekFlags::ACCURATE, gst::SeekType::Set, ms(pos), gst::SeekType::Set, ms(end));
+        let jump = |v: &gst::Element| hwseek::seek(v, rate, gst::SeekFlags::FLUSH | gst::SeekFlags::ACCURATE, ms(pos), Some(ms(end)));
+        // (The decoder hangs: the film is opened again and goes on there.)
+        if jump(&self.video).is_err() && self.again(self.audio_sink) {
+            first_frame(&self.video);
+            let _ = jump(&self.video);
+            if self.playing {
+                let _ = self.video.set_state(gst::State::Playing);
+            }
+        }
         self.rate = rate;
         self.tell_position(pos, 1);
     }
@@ -507,15 +523,46 @@ mod tests {
     use super::super::testclip;
     use super::*;
 
+    /// One test for both: the player's frames arrive on the main thread, which is one and the same for good (GTK's in
+    /// the app). Two tests are two threads, and what the first left there would run on the second.
     #[test]
-    fn plays_trimmed_span_and_delivers_frames() {
+    fn plays() {
+        let ctx = glib::MainContext::default();
+        let _g = ctx.acquire().unwrap();
+        a_turned_film_has_no_black_edges(&ctx);
+        plays_trimmed_span_and_delivers_frames(&ctx);
+    }
+
+    /// A film the camera held on its side fills the whole picture: no black edges, whatever way it's turned.
+    fn a_turned_film_has_no_black_edges(ctx: &glib::MainContext) {
+        let d = testclip::dir();
+        for (o, size) in [("rotate-90", (120, 160)), ("rotate-270", (120, 160)), ("rotate-180", (160, 120))] {
+            let f = d.join(format!("{o}.mp4"));
+            testclip::make_with(&f, 1, 320, 240, false, Some(o), "white");
+            let got = std::rc::Rc::new(std::cell::RefCell::new(None::<Rgba>));
+            let g = got.clone();
+            let p = Player::with_audio_sink(&f, 160, move |img| *g.borrow_mut() = Some(img), |_| {}, Some("fakesink")).expect("player");
+            let t0 = std::time::Instant::now();
+            while got.borrow().is_none() && t0.elapsed() < Duration::from_secs(10) {
+                ctx.iteration(false);
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            let img = got.borrow_mut().take().expect(o);
+            assert_eq!((img.w, img.h), size, "{o}");
+            for (x, y) in [(2, 2), (img.w - 3, 2), (2, img.h - 3), (img.w - 3, img.h - 3)] {
+                assert!(img.get(x, y)[0] > 200, "{o} {x} {y} {:?}", img.get(x, y));
+            }
+            drop(p);
+        }
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    fn plays_trimmed_span_and_delivers_frames(ctx: &glib::MainContext) {
         let d = testclip::dir();
         let f = d.join("a.mp4");
         testclip::make(&f, 2, 320, 240, true, None);
         let id = "aaaabbbb";
         testclip::make_music(&super::super::music_file(&f, id), 2);
-        let ctx = glib::MainContext::default();
-        let _g = ctx.acquire().unwrap();
         use std::cell::RefCell;
         use std::rc::Rc;
         let frames = Rc::new(RefCell::new(Vec::<(u32, u32)>::new()));

@@ -9,7 +9,7 @@
 "LumenCtrl can't read this video's format": "LumenCtrl kan het formaat van deze video niet lezen",
 "It isn't clear whether the new PIN was saved. Enter it again. Until that works, either PIN may open the app.": "Het is niet duidelijk of de nieuwe pincode bewaard is. Voer ze opnieuw in. Tot dat lukt, kan elk van beide pincodes de app openen.",
 "This phone's sound service doesn't answer, so the video plays without sound.": "De geluidsdienst van deze telefoon antwoordt niet, dus de video speelt zonder geluid.",
-" · audio left out (speed change or mixed formats)": " · audio weggelaten (andere snelheid of verschillende formaten)",
+" · audio left out (speed change, mixed formats or one that can't be read)": " · audio weggelaten (andere snelheid, verschillende formaten of een onleesbaar formaat)",
 "AI": "AI",
 "AI DENOISE": "AI DENOISE",
 "AI Denoise": "AI Denoise",

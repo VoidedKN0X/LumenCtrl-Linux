@@ -17,7 +17,7 @@ use gst::prelude::*;
 
 use super::audio_mix::{self, Encoded, Part};
 use super::probe::{VideoInfo, probe};
-use super::{bus_error, decodebin, fit_rect, has_element, link_dynamic, make, preroll, set_opt, sample_to_rgba, upright_rgba_chain, us, work_size};
+use super::{bus_error, decodebin, hwseek, fit_rect, has_element, link_dynamic, make, preroll, set_opt, sample_to_rgba, upright_rgba_chain, us, work_size};
 use crate::img::Rgba;
 use crate::model::params::EditParams;
 use crate::render::geometry;
@@ -50,6 +50,9 @@ pub const DEFAULT_EDGE: u32 = 1920;
 /// H.264 encoders, best first. avenc_mpeg4 (MPEG-4 part 2, still a valid MP4) is only a last resort
 /// for systems without any H.264 encoder (some desktop distributions ship without x264).
 pub const VIDEO_ENCODERS: [&str; 3] = ["x264enc", "openh264enc", "avenc_mpeg4"];
+/// The sizes are multiples of this. Android's 16 would make 1920 x 1072 of a 1920 x 1080 film; all three
+/// encoders here write any even size as it is (test every_encoder_keeps_an_even_size).
+const STEP: u32 = 2;
 
 /// One clip of an export: the file, its edit and its facts.
 #[derive(Clone, Debug)]
@@ -75,14 +78,14 @@ impl Clip {
     }
 }
 
-/// Output size: the first clip's cropped aspect, long edge ≤ `max_edge`, multiples of 16.
+/// Output size: the first clip's cropped aspect, long edge ≤ `max_edge`, in steps of [STEP].
 pub fn output_size(first: &Clip, max_edge: u32) -> (u32, u32) {
     let (uw, uh) = first.info.upright();
     let (fw, fh) = work_size(uw, uh, max_edge);
     let aspect = geometry::output_aspect(&first.params, fw, fh, false);
     let long = max_edge.min(fw.max(fh)) as f32;
     let (ow, oh) = if aspect >= 1.0 { (long.round() as u32, (long / aspect).round() as u32) } else { ((long * aspect).round() as u32, long.round() as u32) };
-    ((ow / 16).max(1) * 16, (oh / 16).max(1) * 16)
+    ((ow / STEP).max(1) * STEP, (oh / STEP).max(1) * STEP)
 }
 
 /// The encoder's bit rate (Android: at least 4 Mbit/s, 0.13 bit per pixel per frame at 30 fps).
@@ -125,7 +128,8 @@ fn export_inner(clips: &[Clip], out: &Path, max_edge: u32, progress: &dyn Fn(f32
     };
     let audio = match mixed {
         Some(m) => Some(m),
-        None if audio_plan(clips) => copy_audio(clips, cancel).ok(),
+        // (Sound that MP4 has no place for, such as Vorbis or PCM, is encoded instead.)
+        None if audio_plan(clips) => copy_audio(clips, cancel).ok().filter(|a| mp4_takes(&a.caps)).or_else(|| audio_mix::render(&parts, GAP_US, cancel).ok().filter(|a| a.whole)),
         None => None,
     };
     if cancel.load(Ordering::Relaxed) {
@@ -135,8 +139,8 @@ fn export_inner(clips: &[Clip], out: &Path, max_edge: u32, progress: &dyn Fn(f32
 
     let rates: Vec<(f64, f64)> = clips.iter().map(|c| (c.info.fps as f64, c.params.video.speed as f64)).collect();
     let fps = out_fps(&rates, KEEP_SOURCE_FPS.load(Ordering::Relaxed));
-    let mux = Muxer::new(out, ow, oh, fps, audio.as_ref())?;
-    let audio_kept = mux.has_audio;
+    let mux = Muxer::new(out, ow, oh, fps, audio.as_ref(), None)?;
+    let audio_kept = mux.has_audio && audio.as_ref().is_some_and(|a| a.whole);
     let mut offset_us = 0i64;
     let mut last_slot = -1i64;
     for clip in clips {
@@ -169,13 +173,24 @@ fn export_inner(clips: &[Clip], out: &Path, max_edge: u32, progress: &dyn Fn(f32
     Ok(audio_kept || clips.iter().all(|c| c.params.video.mute || !c.info.has_audio()))
 }
 
-/// One frame through the develop shader into an ow x oh RGBA picture, letterboxed in black when
-/// the clip's shape differs from the output (reels).
+/// Where a picture of this shape goes in the ow x oh frame (x, y, w, h). A frame that is only smaller because of
+/// the step in its size is filled, the line too many falls off its edge: fitted in, it would get a black
+/// line at the sides. Another shape (reels) is letterboxed in black.
+fn place(ow: u32, oh: u32, aspect: f32) -> (i32, i32, u32, u32) {
+    let scale = (ow as f32 / aspect).max(oh as f32);
+    let (w, h) = ((scale * aspect).round() as u32, scale.round() as u32);
+    if w <= ow + STEP && h <= oh + STEP {
+        return ((ow as i32 - w as i32) / 2, (oh as i32 - h as i32) / 2, w, h);
+    }
+    fit_rect(ow, oh, aspect)
+}
+
+/// One frame through the develop shader into an ow x oh RGBA picture.
 fn render_frame(img: Rgba, params: Arc<EditParams>, ow: u32, oh: u32) -> Result<Vec<u8>, String> {
     offscreen::run(move |g| {
         let tex = upload_texture(&g.gl, &img);
         let aspect = geometry::output_aspect(&params, img.w, img.h, false);
-        let (x, y, w, h) = fit_rect(ow, oh, aspect);
+        let (x, y, w, h) = place(ow, oh, aspect);
         let px = offscreen::render_to_pixels(g, ow, oh, |g| {
             unsafe {
                 g.gl.clear_color(0.0, 0.0, 0.0, 1.0);
@@ -187,6 +202,12 @@ fn render_frame(img: Rgba, params: Arc<EditParams>, ow: u32, oh: u32) -> Result<
         tex.delete(&g.gl);
         px
     })?
+}
+
+/// Whether mp4mux has a place for this sound. (Asked before linking: a place asked for and left empty
+/// keeps the muxer waiting for it for ever.)
+fn mp4_takes(caps: &gst::Caps) -> bool {
+    gst::ElementFactory::find("mp4mux").is_some_and(|f| f.static_pad_templates().iter().any(|t| t.name_template().starts_with("audio") && t.caps().can_intersect(caps)))
 }
 
 /// Audio is copied only when it can be done losslessly: normal speed, nothing muted, and (for
@@ -262,7 +283,7 @@ fn copy_audio(clips: &[Clip], cancel: &AtomicBool) -> Result<Encoded, String> {
         drop(guard);
         a_offset += (end_us - start_us) + GAP_US;
     }
-    Ok(Encoded { caps: caps.ok_or("no audio")?, samples })
+    Ok(Encoded { caps: caps.ok_or("no audio")?, samples, whole: true })
 }
 
 struct NullOnDrop(gst::Pipeline);
@@ -281,9 +302,14 @@ struct ClipDecoder {
 
 impl ClipDecoder {
     fn open(clip: &Clip, cw: u32, ch: u32, start_us: i64, end_us: i64) -> Result<ClipDecoder, String> {
+        // The hardware doesn't open it or hangs: once more, in software.
+        ClipDecoder::open_once(clip, cw, ch, start_us, end_us, false).or_else(|_| ClipDecoder::open_once(clip, cw, ch, start_us, end_us, true))
+    }
+
+    fn open_once(clip: &Clip, cw: u32, ch: u32, start_us: i64, end_us: i64, software: bool) -> Result<ClipDecoder, String> {
         let pipeline = gst::Pipeline::new();
         let src = gst::ElementFactory::make("filesrc").property("location", clip.file.to_string_lossy().as_ref()).build().map_err(|e| e.to_string())?;
-        let dec = decodebin()?;
+        let dec = decodebin(software)?;
         let chain = upright_rgba_chain(clip.info.orientation, cw, ch)?;
         let sink = gst_app::AppSink::builder().sync(false).max_buffers(2).build();
         pipeline.add_many([&src, &dec]).map_err(|e| e.to_string())?;
@@ -300,9 +326,10 @@ impl ClipDecoder {
         });
         let d = ClipDecoder { pipeline, sink };
         preroll(&d.pipeline)?;
-        d.pipeline
-            .seek(1.0, gst::SeekFlags::FLUSH | gst::SeekFlags::ACCURATE, gst::SeekType::Set, us(start_us), gst::SeekType::Set, us(end_us + 1))
-            .map_err(|e| e.to_string())?;
+        let there = hwseek::seek(d.pipeline.upcast_ref(), 1.0, gst::SeekFlags::FLUSH | gst::SeekFlags::ACCURATE, us(start_us), Some(us(end_us + 1)));
+        if there != Ok(true) {
+            return Err(crate::i18n::t("The video couldn't be read any further").into());
+        }
         d.pipeline.set_state(gst::State::Playing).map_err(|e| e.to_string())?;
         Ok(d)
     }
@@ -336,7 +363,7 @@ impl ClipDecoder {
 
 impl Drop for ClipDecoder {
     fn drop(&mut self) {
-        let _ = self.pipeline.set_state(gst::State::Null);
+        hwseek::let_go(self.pipeline.clone().upcast());
     }
 }
 
@@ -349,7 +376,7 @@ struct Muxer {
 }
 
 impl Muxer {
-    fn new(out: &Path, ow: u32, oh: u32, fps: i32, audio: Option<&Encoded>) -> Result<Muxer, String> {
+    fn new(out: &Path, ow: u32, oh: u32, fps: i32, audio: Option<&Encoded>, encoder: Option<&str>) -> Result<Muxer, String> {
         let pipeline = gst::Pipeline::new();
         let vcaps = gst::Caps::builder("video/x-raw")
             .field("format", "RGBA")
@@ -364,7 +391,7 @@ impl Muxer {
         let rate_caps = gst::ElementFactory::make("capsfilter").property("caps", gst::Caps::builder("video/x-raw").field("framerate", gst::Fraction::new(fps, 1)).build()).build().map_err(|e| e.to_string())?;
         let conv = super::make_first(&["videoconvertscale", "videoconvert"])?;
         let yuv = gst::ElementFactory::make("capsfilter").property("caps", gst::Caps::builder("video/x-raw").field("format", "I420").build()).build().map_err(|e| e.to_string())?;
-        let (enc, h264) = video_encoder(ow, oh, fps)?;
+        let (enc, h264) = video_encoder(ow, oh, fps, encoder)?;
         let queue = make("queue")?;
         let mux = make("mp4mux")?;
         let file = gst::ElementFactory::make("filesink").property("location", out.to_string_lossy().as_ref()).build().map_err(|e| e.to_string())?;
@@ -380,21 +407,16 @@ impl Muxer {
         mux.link(&file).map_err(|e| e.to_string())?;
 
         let mut has_audio = false;
-        if let Some(a) = audio.filter(|a| !a.samples.is_empty()) {
+        if let Some(a) = audio.filter(|a| !a.samples.is_empty() && mp4_takes(&a.caps)) {
             let asrc = gst_app::AppSrc::builder().caps(&a.caps).format(gst::Format::Time).max_bytes(0).block(false).build();
             let aq = make("queue")?;
             pipeline.add_many([asrc.upcast_ref(), &aq]).map_err(|e| e.to_string())?;
-            let linked = asrc.link(&aq).is_ok() && aq.link(&mux).is_ok();
-            if linked {
-                for b in &a.samples {
-                    asrc.push_buffer(b.clone()).map_err(|e| format!("{e:?}"))?;
-                }
-                let _ = asrc.end_of_stream();
-                has_audio = true;
-            } else {
-                // An audio codec mp4mux can't take: the video goes out without it.
-                let _ = pipeline.remove_many([asrc.upcast_ref(), &aq]);
+            gst::Element::link_many([asrc.upcast_ref(), &aq, &mux]).map_err(|e| e.to_string())?;
+            for b in &a.samples {
+                asrc.push_buffer(b.clone()).map_err(|e| format!("{e:?}"))?;
             }
+            let _ = asrc.end_of_stream();
+            has_audio = true;
         }
         pipeline.set_state(gst::State::Playing).map_err(|_| bus_error(&pipeline).unwrap_or_else(|| crate::i18n::t("Can't start the video encoder").into()))?;
         Ok(Muxer { pipeline, vsrc, has_audio })
@@ -437,10 +459,10 @@ impl Drop for Muxer {
 }
 
 /// The first available encoder, set up for Android's bit rate and a key frame every second.
-/// Returns it and whether it makes H.264.
-fn video_encoder(ow: u32, oh: u32, fps: i32) -> Result<(gst::Element, bool), String> {
+/// Returns it and whether it makes H.264. `only`: just this one (tests).
+fn video_encoder(ow: u32, oh: u32, fps: i32, only: Option<&str>) -> Result<(gst::Element, bool), String> {
     let br = bitrate(ow, oh, fps);
-    let name = VIDEO_ENCODERS.iter().find(|n| has_element(n)).ok_or_else(|| crate::needs::package(crate::i18n::t("Saving a video"), "gst-plugins-ugly"))?;
+    let name = VIDEO_ENCODERS.iter().find(|n| only.is_none_or(|o| o == **n) && has_element(n)).ok_or_else(|| crate::needs::package(crate::i18n::t("Saving a video"), "gst-plugins-ugly"))?;
     let enc = make(name)?;
     match *name {
         "x264enc" => {
@@ -474,6 +496,56 @@ mod tests {
     use crate::model::params::{CropRect, Param};
 
     #[test]
+    fn no_black_line_from_the_step() {
+        assert_eq!(place(1920, 1080, 16.0 / 9.0), (0, 0, 1920, 1080));
+        assert_eq!(place(1280, 718, 16.0 / 9.0), (0, -1, 1280, 720));
+        assert_eq!(place(718, 1280, 9.0 / 16.0), (-1, 0, 720, 1280));
+        assert_eq!(place(1280, 720, 1.0), (280, 0, 720, 720)); // another shape: letterboxed
+    }
+
+    /// Every encoder there is: the size comes back exactly, and the outermost lines have the picture's own colours.
+    #[test]
+    fn every_encoder_keeps_an_even_size() {
+        super::super::init().unwrap();
+        const COLOURS: [[u8; 4]; 4] = [[200, 40, 40, 255], [40, 170, 60, 255], [50, 60, 190, 255], [200, 200, 200, 255]];
+        let d = testclip::dir();
+        let mut tried = 0;
+        for enc in VIDEO_ENCODERS.iter().filter(|n| has_element(n)) {
+            for (w, h) in [(1920u32, 1080u32), (1080, 1920), (322, 182), (1278, 718), (182, 326)] {
+                let quarter = |x: u32, y: u32| COLOURS[((y >= h / 2) as usize) * 2 + (x >= w / 2) as usize];
+                let px: Vec<u8> = (0..h).flat_map(|y| (0..w).flat_map(move |x| quarter(x, y))).collect();
+                let out = d.join(format!("{enc}-{w}x{h}.mp4"));
+                let mux = Muxer::new(&out, w, h, 30, None, Some(enc)).unwrap();
+                for i in 0..10 {
+                    mux.push_video(px.clone(), i * 33_333).unwrap();
+                }
+                mux.finish(&AtomicBool::new(false)).unwrap();
+                let i = probe(&out).unwrap();
+                assert_eq!((i.width, i.height), (w, h), "{enc}");
+                let img = super::super::frames::frame_at(&out, 200, w.max(h)).unwrap();
+                assert_eq!((img.w, img.h), (w, h), "{enc}");
+                let mut worst = 0;
+                let edge = |v: u32, size: u32| v < 2 || v >= size - 2;
+                for y in 0..h {
+                    for x in (0..w).filter(|x| edge(*x, w) || edge(y, h)) {
+                        // (Not where two colours meet.)
+                        if x.abs_diff(w / 2) < 8 || y.abs_diff(h / 2) < 8 {
+                            continue;
+                        }
+                        worst = img.get(x, y).iter().zip(quarter(x, y)).take(3).map(|(a, b)| a.abs_diff(b)).max().unwrap().max(worst);
+                    }
+                }
+                eprintln!("edges: {enc} {w}x{h}, at most {worst} of 255 off");
+                // (A black or green line would be 100 and more off.)
+                assert!(worst < 30, "{enc} {w}x{h}: {worst}");
+                tried += 1;
+            }
+        }
+        assert!(tried >= 5);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
     fn sizes() {
         let mut p = EditParams::default();
         let info = VideoInfo { duration_ms: 1000, width: 1920, height: 1080, orientation: Default::default(), fps: 30.0, taken_at_ms: None, audio: None };
@@ -481,8 +553,8 @@ mod tests {
         assert_eq!(output_size(&c, 1280), (1280, 720));
         p.crop = CropRect { l: 0.0, t: 0.0, r: 0.5, b: 1.0 };
         let c = Clip { file: "x".into(), params: p, info };
-        // Android's rule: the cropped 960 x 1080 shape at the work size's long edge (1280), to multiples of 16.
-        assert_eq!(output_size(&c, 1280), (1136, 1280));
+        // Android's rule: the cropped 960 x 1080 shape at the work size's long edge (1280), to an even size.
+        assert_eq!(output_size(&c, 1280), (1138, 1280));
         assert_eq!(bitrate(1280, 720, 30), 4_000_000);
         assert_eq!(bitrate(3840, 2160, 30), 32_348_160);
         assert_eq!(bitrate(1920, 1080, 60), 16_174_080);
@@ -569,7 +641,7 @@ mod tests {
         let audio_ok = export(&[clip], &out, 1280, &|_| {}, &AtomicBool::new(false)).expect("export");
         assert!(audio_ok);
         let i = probe(&out).unwrap();
-        assert_eq!((i.width, i.height), (160, 112));
+        assert_eq!((i.width, i.height), (160, 120));
         assert!((i.duration_ms - 2000).abs() <= 150, "{}", i.duration_ms);
         let a = i.audio.expect("music track");
         assert_eq!((a.rate, a.channels), (48000, 2));
@@ -592,8 +664,38 @@ mod tests {
         let out = d.join("out.mp4");
         assert!(export(&[clip], &out, 1920, &|_| {}, &AtomicBool::new(false)).expect("export"));
         let i = probe(&out).unwrap();
-        assert_eq!((i.width, i.height), (640, 352));
+        assert_eq!((i.width, i.height), (640, 360));
         assert_eq!(i.audio.expect("mp3 copied").mime, "audio/mpeg");
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// Sound that MP4 has no place for: the export stood still at the first pictures. It's encoded now.
+    #[test]
+    fn exports_sound_mp4_cannot_hold() {
+        if !has_element("matroskamux") {
+            return;
+        }
+        let d = testclip::dir();
+        for (name, enc) in [("pcm", "audio/x-raw,format=S16LE"), ("vorbis", "vorbisenc")] {
+            if enc == "vorbisenc" && !has_element(enc) {
+                continue;
+            }
+            let f = d.join(format!("{name}.mkv"));
+            testclip::run(&format!(
+                "videotestsrc num-buffers=60 ! video/x-raw,width=320,height=240,framerate=30/1 ! videoconvert ! avenc_mpeg4 ! queue ! matroskamux name=m ! filesink location=\"{}\" \
+                 audiotestsrc num-buffers=94 samplesperbuffer=1024 ! audio/x-raw,rate=48000,channels=2 ! audioconvert ! {enc} ! queue ! m.",
+                f.display()
+            ));
+            let mut p = EditParams::default();
+            p.video.trim_start_ms = 500;
+            p.video.trim_end_ms = 1500;
+            let clip = Clip::open(&f, p).unwrap();
+            let out = d.join("out.mp4");
+            assert!(export(&[clip], &out, 1280, &|_| {}, &AtomicBool::new(false)).expect(name), "{name}");
+            let i = probe(&out).unwrap();
+            assert!((i.duration_ms - 1000).abs() <= 120, "{name} {}", i.duration_ms);
+            assert_eq!(i.audio.expect(name).mime, "audio/mpeg", "{name}");
+        }
         let _ = std::fs::remove_dir_all(d);
     }
 
