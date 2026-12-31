@@ -4,6 +4,15 @@ What changed in each release of LumenCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.LumenCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.28 (2026-12-31)
+
+**Fixed:** **The export quality in Settings keeps its value when what you type is no number from 50 to 100.** Before, a wrong or emptied number became 50 without a word.
+
+- Small H.264 films of a kind many websites use: jumping in them gave an error on the phone's video chip. LumenCtrl now uses its software decoder for them.
+- A file read at the very moment it is saved for the first time no longer counts as damaged.
+
+Tested on a PC with the phone's system: words, an emptied field, numbers outside the range and a right one; a photo brought in and kept byte for byte; a missing and a damaged lock file. On a Fairphone 6: the update from 1.0.27 with a PIN, a wrong and the right PIN, the lock after a minute away, and a small H.264 film and an HEVC film played, cut and saved, both pieces opened. Not tried: films from other phones.
+
 ## v1.0.27 (2026-12-31)
 
 **Fixed:** videos in the editor, and saving files.
