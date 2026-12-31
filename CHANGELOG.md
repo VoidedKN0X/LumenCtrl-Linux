@@ -4,6 +4,12 @@ What changed in each release of LumenCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.LumenCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.26 (2026-12-31)
+
+**Fixed: choosing photos after turning the phone back upright.** With large text (from 1.5 times), the page stayed wider than the screen after the phone had been on its side, and the trash button and others were out of sight. The page now fits again.
+
+Checked on a PC with the phone's system and made-up data: 34 pages turned on their side and back, in German at twice the text size, on screens of 405 and 360 points. On a Fairphone 6: updated from the last version with an app PIN, a wrong and the right PIN, five starts. Not tried: turning the phone itself.
+
 ## v1.0.25 (2026-12-30)
 
 **Fixed: "Forgot PIN?" asks the keyring first.** When the keyring's password question was closed or not answered, your library and edits were already deleted although the app lock stayed on. Now nothing is erased until the keyring is open.
