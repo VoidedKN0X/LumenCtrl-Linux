@@ -40,12 +40,23 @@ pub fn jump_hangs(width: i32, height: i32, ten_bit: bool) -> bool {
     !ten_bit && width.max(1).unsigned_abs().div_ceil(128) % 2 == 1 && height.max(1).unsigned_abs().div_ceil(32) % 2 == 1
 }
 
-/// Whether no picture comes from the hardware decoder after a jump in a film of this kind and size: any VP9 film (seen
-/// from 640 x 360 to 3840 x 2160), and an HEVC film (8 and 10 bit) bigger than Full HD with a side that isn't a multiple of 32. 3840 x 2160, 2160 x 3840, 4096 x 2160, 3840 x 1680 and
-/// 2704 x 1520 fail; 3840 x 1600, 3840 x 1632, 3840 x 2048 and 2560 x 1440 don't, and neither do 1920 x 1080 and less.
-pub fn jump_fails(kind: &str, width: i32, height: i32) -> bool {
+/// Whether no picture comes from the hardware decoder after a jump in a film with these caps:
+/// - any VP9 film (seen from 640 x 360 to 3840 x 2160);
+/// - an HEVC film (8 and 10 bit) bigger than Full HD with a side that isn't a multiple of 32. 3840 x 2160, 2160 x 3840,
+///   4096 x 2160, 3840 x 1680 and 2704 x 1520 fail; 3840 x 1600, 3840 x 1632, 3840 x 2048 and 2560 x 1440 don't, and
+///   neither do 1920 x 1080 and less;
+/// - an H.264 film of the baseline or constrained baseline profile that says level 3, of any size (seen from 176 x 144 to
+///   1280 x 720). It is what many small films from the web and from chats are. The same films with another level (1 to
+///   2.2, 3.1 to 5.1) don't fail, and neither do main and high with level 3.
+pub fn jump_fails(film: &gst::StructureRef, width: i32, height: i32) -> bool {
+    let is = |field: &str, what: &[&str]| film.get::<&str>(field).is_ok_and(|v| what.contains(&v));
     let big = i64::from(width) * i64::from(height) > 1920 * 1088 || width.max(height) > 1920;
-    kind == "video/x-vp9" || kind == "video/x-h265" && big && (width % 32 != 0 || height % 32 != 0)
+    match film.name().as_str() {
+        "video/x-vp9" => true,
+        "video/x-h265" => big && (width % 32 != 0 || height % 32 != 0),
+        "video/x-h264" => is("level", &["3"]) && is("profile", &["baseline", "constrained-baseline"]),
+        _ => false,
+    }
 }
 
 /// Keeps `factory` away from a film with these caps? A size that isn't known is taken as one that hangs.
@@ -57,7 +68,7 @@ fn skip(factory: &str, caps: &gst::CapsRef) -> bool {
     let (Ok(w), Ok(h)) = (s.get::<i32>("width"), s.get::<i32>("height")) else { return true };
     let deep = s.get::<u32>("bit-depth-luma").is_ok_and(|b| b > 8) || s.get::<&str>("profile").is_ok_and(|p| p.contains("10"));
     let wrong = WENT_WRONG.lock().unwrap_or_else(|e| e.into_inner()).contains(&(w, h));
-    wrong || jump_hangs(w, h, deep) || jump_fails(s.name(), w, h)
+    wrong || jump_hangs(w, h, deep) || jump_fails(s, w, h)
 }
 
 fn is_hardware(el: &gst::Element) -> bool {
@@ -85,6 +96,10 @@ pub fn watch(el: &gst::Element, software: bool) {
                 plain_memory(&pad);
             }
         });
+        // (A pipeline made from a line of text has its decodebin already.)
+        for el in bin.iterate_recurse().into_iter().filter_map(Result::ok) {
+            choose(&el, software);
+        }
     }
 }
 
@@ -171,19 +186,42 @@ mod tests {
     /// As seen on the Fairphone 6, 31 Dec 2026, six to fifty jumps each.
     #[test]
     fn the_sizes_as_seen() {
-        const H264: &str = "video/x-h264";
-        const H265: &str = "video/x-h265";
+        gst::init().unwrap();
+        let film = |kind: &str| gst::Structure::new_empty(kind);
+        let (h264, h265, vp9) = (film("video/x-h264"), film("video/x-h265"), film("video/x-vp9"));
         for (w, h) in [(640, 352), (640, 480), (854, 480), (1920, 800), (1920, 1440), (2880, 1620), (2944, 2208), (3200, 1800)] {
             assert!(jump_hangs(w, h, false) && !jump_hangs(w, h, true), "{w}x{h}");
         }
         for (w, h) in [(3840, 2160), (2160, 3840), (4096, 2160), (3840, 1744), (3840, 1680), (2704, 1520)] {
-            assert!(jump_fails(H265, w, h) && !jump_fails(H264, w, h) && !jump_hangs(w, h, false), "{w}x{h}");
+            assert!(jump_fails(&h265, w, h) && !jump_fails(&h264, w, h) && !jump_hangs(w, h, false), "{w}x{h}");
         }
         for (w, h) in [
             (640, 360), (1280, 720), (720, 1280), (1920, 1080), (1080, 1920), (2048, 1152), (2560, 1440), (1440, 2560), (2560, 1600),
             (3072, 1728), (3840, 1600), (3840, 1632), (3840, 1856), (3840, 1920), (3840, 2048), (4096, 1920),
         ] {
-            assert!(!jump_hangs(w, h, false) && !jump_fails(H265, w, h) && jump_fails("video/x-vp9", w, h), "{w}x{h}");
+            assert!(!jump_hangs(w, h, false) && !jump_fails(&h265, w, h) && jump_fails(&vp9, w, h), "{w}x{h}");
+        }
+    }
+
+    /// As the parser writes them: H.264 films at sizes that don't hang.
+    #[test]
+    fn small_baseline_films_go_to_software() {
+        gst::init().unwrap();
+        let caps = |profile: &str, level: &str, w: i32, h: i32| {
+            gst::Caps::builder("video/x-h264").field("profile", profile).field("level", level).field("width", w).field("height", h).build()
+        };
+        for profile in ["baseline", "constrained-baseline"] {
+            for (w, h) in [(176, 144), (320, 240), (480, 272), (640, 360), (360, 640), (720, 480), (1280, 720)] {
+                assert!(skip("v4l2h264dec", &caps(profile, "3", w, h)) && !skip("avdec_h264", &caps(profile, "3", w, h)), "{profile} {w}x{h}");
+            }
+            for (level, w, h) in [("1.3", 320, 240), ("2.1", 480, 272), ("2.2", 640, 360), ("3.1", 640, 360), ("3.1", 1280, 720), ("4", 1920, 1080)] {
+                assert!(!skip("v4l2h264dec", &caps(profile, level, w, h)), "{profile} {level} {w}x{h}");
+            }
+        }
+        for profile in ["main", "high"] {
+            for (level, w, h) in [("3", 320, 240), ("3", 640, 360), ("3.1", 1280, 720), ("4", 1920, 1080)] {
+                assert!(!skip("v4l2h264dec", &caps(profile, level, w, h)), "{profile} {level} {w}x{h}");
+            }
         }
     }
 
@@ -232,5 +270,32 @@ mod tests {
         p.set_state(gst::State::Paused).unwrap();
         assert!(p.state(gst::ClockTime::from_seconds(60)).0.is_ok());
         p.set_state(gst::State::Null).unwrap();
+    }
+
+    /// Whoever is watched, the decodebin asks: also when it was in the pipeline before.
+    #[test]
+    fn every_decodebin_is_asked() {
+        gst::init().unwrap();
+        gst::Element::register(None, "v4l2standin", gst::Rank::NONE, gst::ElementFactory::make("identity").build().unwrap().type_()).unwrap();
+        let film = |w: i32| gst::Caps::builder("video/x-h264").field("width", w).field("height", 352).build();
+        let answer = |d: &gst::Element, w: i32| {
+            let pad = gst::Pad::new(gst::PadDirection::Src);
+            let hw = gst::ElementFactory::find("v4l2standin").unwrap();
+            let v = d.emit_by_name_with_values("autoplug-select", &[pad.to_value(), film(w).to_value(), hw.to_value()]).unwrap();
+            glib::EnumValue::from_value(&v).unwrap().1.nick().to_string()
+        };
+        let Ok(d) = gst::ElementFactory::make("decodebin").build() else { return };
+        assert_eq!(answer(&d, 640), "try");
+        watch(&d, false);
+        assert_eq!((answer(&d, 640), answer(&d, 1280)), ("skip".to_string(), "try".to_string()));
+        for software in [false, true] {
+            let p = gst::parse::launch("fakesrc ! decodebin name=d ! fakesink").unwrap();
+            watch(&p, software);
+            let d = p.downcast_ref::<gst::Bin>().unwrap().by_name("d").unwrap();
+            assert_eq!((answer(&d, 640), answer(&d, 1280)), ("skip".to_string(), if software { "skip" } else { "try" }.to_string()));
+            let later = gst::ElementFactory::make("decodebin").build().unwrap();
+            p.downcast_ref::<gst::Bin>().unwrap().add(&later).unwrap();
+            assert_eq!(answer(&later, 640), "skip");
+        }
     }
 }
