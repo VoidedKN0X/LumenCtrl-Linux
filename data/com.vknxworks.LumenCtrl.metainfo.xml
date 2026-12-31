@@ -94,6 +94,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.27" date="2026-12-31">
+      <description>
+        <p>Videos in the editor, and saving files.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/LumenCtrl-Linux/releases/tag/v1.0.27</url>
+    </release>
     <release version="1.0.26" date="2026-12-31">
       <description>
         <p>With large text (from 1.5 times), the page stayed wider than the screen after the phone had been on its side, and the trash button and others were out of sight. The page now fits again.</p>

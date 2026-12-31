@@ -4,6 +4,18 @@ What changed in each release of LumenCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.LumenCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.27 (2026-12-31)
+
+**Fixed:** videos in the editor, and saving files.
+
+- **Black bars:** a film held upright no longer gets black bars around a smaller picture.
+- **Sound:** a film with PCM or Vorbis sound was saved without its sound. The sound is now converted, and if a part of it can't be kept, the app says so.
+- **Size:** a saved film keeps its real size, 1920 x 1080 instead of 1920 x 1072.
+- **Films that got stuck on the Fairphone 6:** after a jump, the phone's video chip gets stuck or shows nothing more with films of some sizes and formats, for example 640 x 480, 4K HEVC and VP9. The processor now reads those. If another film gets stuck, the app switches over by itself. A 4K film could also stay empty in the editor and not play; now it plays.
+- **Closing by itself:** after a window to save a file, the app could now and then close by itself. That is fixed.
+
+Tested on a Fairphone 6 with made-up films: opening, playing, the strip and saving a piece with H.264 (640 x 352 and 4K), HEVC (720p and 4K) and VP9 (720p); an upright film; PCM and Vorbis sound, with the saved films played again; and the update from 1.0.26 with a PIN. Saving a file was tested on a PC with the phone's system. Not tried: a film from the phone's own camera, and listening to the sound.
+
 ## v1.0.26 (2026-12-31)
 
 **Fixed: choosing photos after turning the phone back upright.** With large text (from 1.5 times), the page stayed wider than the screen after the phone had been on its side, and the trash button and others were out of sight. The page now fits again.
