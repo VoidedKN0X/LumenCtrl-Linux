@@ -4,6 +4,14 @@ What changed in each release of LumenCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.LumenCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.29 (2027-01-01)
+
+**One is one.** "1 photo", "1 layer", "1 spot" and "1 device found" instead of the plural, in all four languages.
+
+**Numbers and words as you write them.** In German, French and Dutch the values of the sliders, the shutter time, the aperture, sizes and the speed of a video have a comma, and the word "stops" is translated.
+
+Seen on a PC with the phone's system: 34 pages in German and French on a screen of 360 points, also with larger text; starting with the app lock's file cut short, missing and damaged: LumenCtrl stayed locked; 400 starts, half of them on one processor core and half of them with the app lock on. On a Fairphone 6: the update from the version before with a PIN, a wrong and the right PIN, and five locked starts. Not seen on the phone itself: the editor.
+
 ## v1.0.28 (2026-12-31)
 
 **Fixed:** **The export quality in Settings keeps its value when what you type is no number from 50 to 100.** Before, a wrong or emptied number became 50 without a word.
