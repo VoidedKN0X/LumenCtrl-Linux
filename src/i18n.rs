@@ -65,8 +65,12 @@ pub fn lang() -> &'static str {
 
 /// One decimal, with the language's decimal comma: 12.3 or 12,3.
 pub fn one_decimal(x: f64) -> String {
-    let s = format!("{x:.1}");
-    if lang() == "en" { s } else { s.replace('.', ",") }
+    decimal(&format!("{x:.1}"))
+}
+
+/// A text with one point as the decimal sign in each number, for showing it.
+pub fn decimal(s: &str) -> String {
+    if lang() == "en" { s.to_string() } else { s.replace('.', ",") }
 }
 
 /// A date in the phone's language: GLib's %a, %A, %b, %B and %x come from the C library, which on

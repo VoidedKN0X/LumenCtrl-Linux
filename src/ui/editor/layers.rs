@@ -7,7 +7,7 @@ use gtk::prelude::*;
 use super::controls::{self, Slider, SliderSpec};
 use super::vm::Vm;
 use super::{Editor, LayerMode, Panel, UiState};
-use crate::i18n::{f, t};
+use crate::i18n::{f, plural, t};
 use crate::model::overlay::{Kind, Overlay};
 
 pub fn key(st: &UiState, vm: &Vm) -> String {
@@ -67,7 +67,7 @@ pub fn build(ed: &Editor) -> Panel {
             });
         }
     }));
-    let n = controls::mono(&f("{x} layers", &[("x", &p.layers.len())]), false);
+    let n = controls::mono(&plural(p.layers.len() as i64, "{n} layer", "{n} layers", &[]), false);
     n.set_margin_start(6);
     n.set_valign(gtk::Align::Center);
     n.set_wrap(false);

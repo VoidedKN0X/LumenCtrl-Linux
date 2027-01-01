@@ -71,7 +71,7 @@ fn param_slider(ed: &Ed, p: Param) -> gtk::Box {
         origin: if i.min < 0.0 { 0.0 } else { i.default },
         hue: i.fmt == Fmt::Hue,
         value: Box::new(move || w1.up().map(|e| e.params().get(p)).unwrap_or(i.default)),
-        text: Box::new(move |v| p.format(v)),
+        text: Box::new(move |v| crate::i18n::decimal(&p.format(v))),
         changed: Box::new(move |v| v != i.default),
         on_change: Box::new(move |v| {
             if let Some(e) = w2.up() {
@@ -985,11 +985,11 @@ fn video_panel(ed: &Ed) -> gtk::Box {
     l.set_valign(gtk::Align::Center);
     r.append(&l);
     for s in SPEEDS {
-        let label = format!("{}×", if s == 0.5 { "0.5".to_string() } else { (s as i32).to_string() });
+        let label = format!("{}×", if s == 0.5 { crate::i18n::decimal("0.5") } else { (s as i32).to_string() });
         let w = ed.weak();
         r.append(&chip(&label, v.speed == s, None, None, move || {
             if let Some(e) = w.up() {
-                video_edit(&e, &f("Speed {x}×", &[("x", &speed_text(s))]), |v| v.speed = s);
+                video_edit(&e, &f("Speed {x}×", &[("x", &crate::i18n::decimal(&speed_text(s)))]), |v| v.speed = s);
             }
         }));
     }

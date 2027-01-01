@@ -14,7 +14,7 @@ use adw::prelude::*;
 use gtk::glib;
 
 use crate::data::camera_import::{self as cam, CamPhoto, Camera};
-use crate::i18n::{f, t};
+use crate::i18n::{f, plural, t};
 use crate::ui::app::{self, App};
 use crate::ui::library::{Square, chip, floating_bar, icon_button, mono};
 use crate::ui::widgets::*;
@@ -375,9 +375,9 @@ fn render(s: &Rc<Screen>) {
     let new_count = photos.iter().filter(|p| !p.already_imported).count();
     let n_dev = s.devices.borrow().len();
     s.subtitle.set_label(&if s.connected.borrow().is_some() {
-        f("{x} photos · {y} new", &[("x", &photos.len()), ("y", &new_count)])
+        plural(photos.len() as i64, "{n} photo · {y} new", "{n} photos · {y} new", &[("y", &new_count)])
     } else if n_dev > 0 {
-        f("{x} device(s) found", &[("x", &n_dev)])
+        plural(n_dev as i64, "{n} device found", "{n} devices found", &[])
     } else {
         t("No camera connected").to_string()
     });

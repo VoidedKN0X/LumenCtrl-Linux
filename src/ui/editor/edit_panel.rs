@@ -59,7 +59,7 @@ pub fn param_slider(ed: &Editor, panel: &mut Panel, p: Param) -> Slider {
     let (w1, w2, w3) = (ed.downgrade(), ed.downgrade(), ed.downgrade());
     let s = Slider::new(
         SliderSpec { label: t(info.label).to_string(), min: info.min, max: info.max, value: v, changed: v != info.default, hue: info.fmt == Fmt::Hue },
-        move |v| p.format(v),
+        move |v| crate::i18n::decimal(&p.format(v)),
         move |v| {
             if let Some(ed) = w1.upgrade() {
                 ed.set_live(p, v);
@@ -259,7 +259,7 @@ fn hdr_tools(ed: &Editor, col: &gtk::Box) {
     let gain = ed.vm().source_gain.as_ref().map(|g| g.full_ratio);
     let mut parts = vec![];
     if let Some(r) = gain {
-        parts.push(f("Ultra HDR source · up to {x}×", &[("x", &format!("{r:.1}"))]));
+        parts.push(f("Ultra HDR source · up to {x}×", &[("x", &crate::i18n::one_decimal(r as f64))]));
     }
     parts.push(t("SDR screen").to_string());
     b.append(&controls::mono(&parts.join(" · "), gain.is_some()));

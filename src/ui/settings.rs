@@ -615,7 +615,7 @@ fn read_library(app: &App, path: std::path::PathBuf, password: Option<String>) {
         move |sum| {
             let body = f(
                 "{a} new photos and videos ({b} you already have are skipped), {c} albums, {d} presets and {e} LUTs, {g} MB. Only what's missing is added; nothing in your library is replaced or deleted.",
-                &[("a", &sum.new_photos()), ("b", &sum.already_here), ("c", &sum.albums), ("d", &sum.presets), ("e", &sum.luts), ("g", &format!("{:.1}", sum.bytes as f64 / 1e6))],
+                &[("a", &sum.new_photos()), ("b", &sum.already_here), ("c", &sum.albums), ("d", &sum.presets), ("e", &sum.luts), ("g", &crate::i18n::one_decimal(sum.bytes as f64 / 1e6))],
             );
             let a3 = a.clone();
             confirm(a.window().widget(), t("Import this library?"), &body, t("Import"), false, move || a3.import_library(p.clone(), pw.clone()));

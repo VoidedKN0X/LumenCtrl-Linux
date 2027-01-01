@@ -159,7 +159,7 @@ pub fn info(ed: &Editor) {
     let fresh = crate::media::exif::photo_info(&ed.photo().original);
     let camera = m.camera.clone().or_else(|| fresh.as_ref().and_then(|i| i.camera.clone()));
     let lens = m.lens.clone().or_else(|| fresh.as_ref().and_then(|i| i.lens.clone()));
-    let exposure: Vec<String> = [m.shutter.clone(), m.aperture.clone(), m.iso.clone(), m.focal.clone()].into_iter().flatten().collect();
+    let exposure: Vec<String> = [m.shutter.as_deref().map(crate::i18n::decimal), m.aperture.as_deref().map(crate::i18n::decimal), m.iso.clone(), m.focal.clone()].into_iter().flatten().collect();
     let mut rows: Vec<(&str, String)> = vec![
         (t("Taken"), m.taken_at.map(date_time).unwrap_or_else(|| t("Unknown").to_string())),
         (t("Imported"), date_time(m.imported_at)),

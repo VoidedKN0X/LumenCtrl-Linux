@@ -8,7 +8,7 @@ use gtk::prelude::*;
 use super::controls::{self, Slider, SliderSpec};
 use super::vm::Vm;
 use super::{Editor, HealMode, Panel, UiState};
-use crate::i18n::{f, t};
+use crate::i18n::{f, plural, t};
 use crate::model::params::Spot;
 
 pub fn key(st: &UiState, vm: &Vm) -> String {
@@ -53,7 +53,7 @@ pub fn build(ed: &Editor) -> Panel {
         return panel;
     }
     let n = p.spots.len();
-    root.append(&controls::panel_header(t("Heal & clone"), Some(&f("{x} spots", &[("x", &n)])), n > 0));
+    root.append(&controls::panel_header(t("Heal & clone"), Some(&plural(n as i64, "{n} spot", "{n} spots", &[])), n > 0));
     let col = controls::column();
     let scroll = controls::scroller(&col);
     root.append(&scroll);

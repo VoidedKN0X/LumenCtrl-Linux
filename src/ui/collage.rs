@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use adw::prelude::*;
 
-use crate::i18n::{f, t};
+use crate::i18n::{f, plural, t};
 use crate::img::Rgba;
 use crate::ui::app::{self, App};
 use crate::ui::library::{chip, icon_button, mono};
@@ -198,7 +198,7 @@ pub fn open(app: &App, ids: Vec<String>) {
     let titles = vbox(2);
     titles.set_hexpand(true);
     titles.append(&mono(t("Collage")));
-    let how_many = gtk::Label::builder().label(f("{x} photos", &[("x", &ids.len())])).xalign(0.0).css_classes(["lumen-title"]).build();
+    let how_many = gtk::Label::builder().label(plural(ids.len() as i64, "{n} photo", "{n} photos", &[])).xalign(0.0).css_classes(["lumen-title"]).build();
     crate::ui::fit::number(&how_many, 130);
     titles.append(&how_many);
     lead.append(&titles);

@@ -231,7 +231,7 @@ impl Param {
             Fmt::Degrees => format!("{v:+.1}°"),
             Fmt::Hue => format!("{}°", v.round() as i32),
             Fmt::Scale => format!("{}%", (v * 100.0).round() as i32),
-            Fmt::Stops => format!("+{v:.1} stops · {:.1}×", 2f32.powf(v)),
+            Fmt::Stops => crate::i18n::f("+{x} stops · {y}×", &[("x", &format!("{v:.1}")), ("y", &format!("{:.1}", 2f32.powf(v)))]),
             Fmt::Percent => format!("{}", (v * 100.0).round() as i32),
             Fmt::Signed => {
                 let i = (v * 100.0).round() as i32;

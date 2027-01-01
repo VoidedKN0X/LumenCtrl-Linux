@@ -21,7 +21,7 @@ use gtk::glib;
 use gtk::subclass::prelude::*;
 
 use crate::data::catalog::{Catalog, LibFilter, Photo, SortOrder};
-use crate::i18n::{f, t};
+use crate::i18n::{f, plural, t};
 use crate::img::Rgba;
 use crate::ui::app::App;
 use crate::ui::widgets::*;
@@ -1018,7 +1018,7 @@ fn update(lib: &Rc<Lib>, data: bool) {
     lib.kicker.set_label(&if album.is_some() { t("Album") } else { t("Library · originals untouched") }.to_uppercase());
     lib.title.set_label(album.as_ref().map(|a| a.name.as_str()).unwrap_or(t("Photos")));
     let (total, edited) = app.photo_count();
-    lib.count.set_label(&if album.is_some() { f("{x} photos", &[("x", &photos.len())]) } else { f("{x} total · {y} edited", &[("x", &total), ("y", &edited)]) });
+    lib.count.set_label(&if album.is_some() { plural(photos.len() as i64, "{n} photo", "{n} photos", &[]) } else { f("{x} total · {y} edited", &[("x", &total), ("y", &edited)]) });
     if !selecting && lib.sel_bar.get_visible() {
         keep_place(lib);
     }
