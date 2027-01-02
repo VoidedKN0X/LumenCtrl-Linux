@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 pub mod calm;
 pub mod inview;
+#[allow(dead_code)] // (shared: not every app has a clock in it)
+pub mod number;
+pub mod passing;
 pub mod room;
+pub mod slider;
 pub mod fit;
 pub mod app;
 pub mod beside;

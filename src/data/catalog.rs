@@ -973,12 +973,12 @@ impl EditHistory {
 
     /// Whether a live change waits for `commit`.
     pub fn is_live(&self) -> bool {
-        self.params != self.committed
+        !self.params.same(&self.committed)
     }
 
     /// Makes the live change one step. True when something changed (the caller saves the edit).
     pub fn commit(&mut self) -> bool {
-        if self.params == self.committed {
+        if self.params.same(&self.committed) {
             return false;
         }
         self.undo.push((self.pending_label.clone(), self.committed.clone()));
@@ -1692,6 +1692,21 @@ mod tests {
     /// An edit with one AI mask.
     fn using(id: &str) -> EditParams {
         EditParams::from_value(&json!({"masks": [{"id": id, "type": "AI", "x1": 0.1, "y1": 0.1, "x2": 0.9, "y2": 0.9}]}))
+    }
+
+    #[test]
+    fn a_value_moved_and_given_back_is_no_step() {
+        // (A finger on its way past a slider.)
+        let mut h = EditHistory::new(EditParams::default());
+        let was = h.params().get(Param::Exposure);
+        h.set_live(h.params().with(Param::Exposure, 1.0), "Exposure");
+        assert!(h.is_live());
+        h.set_live(h.params().with(Param::Exposure, was), "Exposure");
+        assert!(!h.is_live() && !h.commit() && h.history().is_empty());
+        h.set_live(h.params().with(Param::Exposure, 1.0), "Exposure");
+        assert!(h.commit() && h.history().len() == 1);
+        h.set_live(h.params().with(Param::Exposure, was), "Exposure");
+        assert!(h.commit() && h.history().len() == 2);
     }
 
     #[test]

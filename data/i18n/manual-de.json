@@ -1,4 +1,5 @@
 {
+"A number from {lowest} to {highest}": "Eine Zahl von {lowest} bis {highest}",
 "+{x} stops · {y}×": "+{x} Blenden · {y}×",
 "Name, camera, date": "Name, Kamera, Datum",
 "JPEG XL pictures can't be shown": "JPEG-XL-Bilder können nicht angezeigt werden",

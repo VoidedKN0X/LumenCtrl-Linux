@@ -283,3 +283,45 @@ pub fn tab_fits(bar: &gtk::Box, name: &gtk::Label) {
         l.set_ellipsize(gtk::pango::EllipsizeMode::End);
     });
 }
+
+/// A row for a whole number: one that can't be is said below its title, and the last good one stays saved.
+pub fn says_range(row: &adw::SpinRow) -> crate::ui::number::Field<adw::SpinRow> {
+    let field = crate::ui::number::guard(row, 1);
+    // (The row is no number field itself: it holds one.)
+    if let Some(spin) = row.delegate().and_downcast::<gtk::SpinButton>() {
+        crate::ui::passing::by(&spin);
+    }
+    // (GTK takes a typed number over only when the cursor leaves the field: closing the app before that lost it.)
+    let take = {
+        let (n, r) = (field.clone(), row.downgrade());
+        move || {
+            if let (Some(v), Some(r)) = (n.number(), r.upgrade())
+                && r.value() != v
+            {
+                r.set_value(v);
+            }
+        }
+    };
+    let t = take.clone();
+    row.connect_unmap(move |_| t());
+    let typed = std::rc::Rc::new(std::cell::Cell::new(0u32));
+    let (n, r, usual) = (field.clone(), row.downgrade(), row.subtitle().unwrap_or_default());
+    field.on_change(move || {
+        if let Some(r) = r.upgrade() {
+            let a = r.adjustment();
+            let range = crate::i18n::f("A number from {lowest} to {highest}", &[("lowest", &(a.lower() as i64)), ("highest", &(a.upper() as i64))]);
+            r.set_subtitle(if n.number().is_some() { &usual } else { &range });
+            // (Once typing has stopped: "500" isn't 5 first.)
+            typed.set(typed.get().wrapping_add(1));
+            let (now, typed, take) = (typed.get(), typed.clone(), take.clone());
+            let (n, r) = (n.clone(), r.downgrade());
+            gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(700), move || {
+                // (Written as the field writes it, else the text would change under the cursor: "05" waits until it leaves.)
+                if typed.get() == now && n.number().is_some_and(|v| n.typed() == v.to_string()) && r.upgrade().is_some_and(|r| r.is_mapped()) {
+                    take();
+                }
+            });
+        }
+    });
+    field
+}

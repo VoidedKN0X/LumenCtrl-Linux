@@ -147,3 +147,4 @@ toastoverlay.above-bar > toast { margin-bottom: 82px; }
 .ed-progress trough, .ed-progress progress { min-height: 4px; }
 .ed-info-value { font-family: monospace; font-size: 9.75pt; }
 .egg-bubble { background: var(--ctrl-container); color: var(--ctrl-on-container); border-radius: 999px; padding: 12px 20px; font-weight: 600; font-size: 12pt; }
+row.wrong { color: var(--error-color); box-shadow: inset 0 0 0 2px var(--error-color); }

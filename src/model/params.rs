@@ -692,6 +692,17 @@ impl EditParams {
         e.set(p, v);
         e
     }
+    /// Whether both look the same. (A value that was moved and given back stands there as its default; one never touched
+    /// doesn't stand there at all.)
+    pub fn same(&self, other: &EditParams) -> bool {
+        let bare = |e: &EditParams| {
+            let mut e = e.clone();
+            e.values.retain(|k, v| Param::by_key(k).is_none_or(|p| *v != p.default()));
+            e
+        };
+        self == other || bare(self) == bare(other)
+    }
+
     pub fn is_default(&self) -> bool {
         Param::ALL.iter().all(|&p| self.get(p) == p.default())
             && self.quarter_turns == 0

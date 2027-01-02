@@ -198,8 +198,7 @@ pub fn open(app: &App) {
         }));
         let q = adw::SpinRow::with_range(50.0, 100.0, 1.0);
         q.set_title(t("Quality"));
-        // A text that is no number from 50 to 100 leaves the quality as it is (GTK made 50 of it).
-        q.connect_input(|q| Some(Ok(q.text().trim().replace(',', ".").parse::<f64>().ok().filter(|v| (50.0..=100.0).contains(v)).map_or(q.value(), f64::round))));
+        crate::ui::widgets::says_range(&q);
         q.set_value(s.quality.clamp(50, 100) as f64);
         let a = app.clone();
         q.connect_value_notify(move |r| {

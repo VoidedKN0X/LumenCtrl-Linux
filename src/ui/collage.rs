@@ -150,6 +150,7 @@ fn slider(name: &str, max: f64, value: f32, reset: f32, on: impl Fn(f32) + 'stat
     head.append(&v);
     let s = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, max, max / 100.0);
     s.set_value(value as f64);
+    crate::ui::slider::stays(&s);
     s.update_property(&[gtk::accessible::Property::Label(name)]);
     s.connect_value_changed(move |s| {
         let x = s.value() as f32;

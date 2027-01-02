@@ -181,6 +181,7 @@ impl Slider {
         let scale = gtk::Scale::with_range(gtk::Orientation::Horizontal, spec.min as f64, spec.max as f64, step);
         scale.set_draw_value(false);
         scale.add_css_class("ed-scale");
+        crate::ui::slider::stays(&scale);
         if spec.hue {
             scale.add_css_class("hue");
         }

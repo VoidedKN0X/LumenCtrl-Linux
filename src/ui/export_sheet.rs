@@ -135,6 +135,7 @@ pub fn show(app: &App, ids: Vec<String>) {
         head.append(&value);
         let scale = gtk::Scale::with_range(gtk::Orientation::Horizontal, 50.0, 100.0, 1.0);
         scale.set_value(state.borrow().quality.clamp(50, 100) as f64);
+        crate::ui::slider::stays(&scale);
         scale.update_property(&[gtk::accessible::Property::Label(t("Quality"))]);
         let (st, v) = (state.clone(), value.clone());
         scale.connect_value_changed(move |s| {
