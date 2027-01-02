@@ -4,6 +4,19 @@ What changed in each release of LumenCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.LumenCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.30 (2027-01-02)
+
+**Fixed**
+
+- With the phone on its side and the keyboard open there is only a low strip left for the app. The field you type in now stays in sight there in more cases, also with very large text
+- Editor, collage and export: a finger that goes up or down over a slider now scrolls the page. Before, it also changed the value. In the editor it also left a step to undo
+- Quality of an export: a number that can't be is now marked, and the app says what it can be. Before, the old number was kept without a word
+- A number you typed is also saved when you close the page right after
+- A finger that goes up or down over a number field scrolls the page and leaves the number alone. A tap on the field opens the on-screen keyboard
+- A newer library for the connection with the phone's keyring, where the app keeps its keys
+
+Tested on a PC with the phone's system and made-up pictures and videos: videos of every kind exported, also turned ones; the sliders, the quality typed in; 400 starts with and without a PIN. On a Fairphone 6: the update from 1.0.29 with a PIN, a wrong and the right PIN, five starts while locked. Not tried: raw files of a camera.
+
 ## v1.0.29 (2027-01-01)
 
 **One is one.** "1 photo", "1 layer", "1 spot" and "1 device found" instead of the plural, in all four languages.
